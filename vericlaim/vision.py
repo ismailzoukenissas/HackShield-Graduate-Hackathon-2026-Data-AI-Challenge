@@ -33,7 +33,10 @@ _MODEL: DamageModel | None = None
 _LOADED = False
 
 
-DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "models" / "vehide_head"
+# Modele par defaut : reseau re-entraine sur GPU (Colab), adopte car meilleur sur tune
+# (rappel photo 0.771 contre 0.635 a <= 15 % de fausses alertes). L'ancien modele lineaire
+# reste disponible : VERICLAIM_VISION_MODEL=models/vehide_head
+DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "models" / "vehide_finetuned"
 LOAD_ERROR: str | None = None  # raison observable si le modele n'a pas pu etre charge
 
 
@@ -41,7 +44,7 @@ def get_damage_model() -> DamageModel | None:
     """Charge paresseusement le modele de vision.
 
     Ordre : VERICLAIM_VISION=off -> aucun modele ; VERICLAIM_VISION_MODEL=<chemin> ;
-    sinon models/vehide_head.* s'il existe. Sans torch/torchvision, retourne None
+    sinon models/vehide_finetuned.* (ou .npz lineaire) s'il existe. Sans torch/torchvision, retourne None
     (le pipeline renvoie alors les photos en revue humaine).
     """
     global _MODEL, _LOADED, LOAD_ERROR

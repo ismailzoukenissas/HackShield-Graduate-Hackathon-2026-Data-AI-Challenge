@@ -239,3 +239,33 @@ La validation a deja ete vue une fois (passage v1). Le nouveau point de fonction
 | F1 | 0.801 | 0.733 | - |
 
 Les valeurs mesurees correspondent a celles prevues sur tune : le choix du seuil generalise. Les metriques par zone et par type sont identiques au premier passage (memes poids). Ecart a noter : sur les 80 photos endommagees du jeu vehide-test, le rappel est de 0.49 (petit echantillon, photos recompressees en JPEG par le generateur).
+
+## Phase 6 - modele de vision re-entraine sur GPU (Google Colab, 9-10 decembre 2026)
+
+Notebook : `notebooks/vehide_finetune_colab.ipynb`. EfficientNet-B0 (ImageNet) re-entraine de bout en bout sur un Tesla T4, 6 epoques, avec deux tetes (dommage, type). Protocole identique aux phases precedentes :
+- split train VehiDE uniquement, meme coupe fit / tune (9 877 / 1 744 images ; 11 607 lisibles, comme en local) ; **la validation n'a pas ete lue dans le notebook** ;
+- epoque, regle d'agregation et seuil choisis sur tune avec le critere fixe d'avance (FPR <= 15 %, rappel maximal) ;
+- adoption seulement si le modele bat le modele en place sur tune.
+
+| Mesure sur tune | Modele en place (lineaire, seuil 0.91) | **Re-entraine (epoque 5, regle overlap, seuil 0.525)** |
+| --- | ---: | ---: |
+| Photos endommagees detectees | 0.635 | **0.771** |
+| Fausses alertes sur pseudo-photos saines | 0.142 | 0.148 |
+| AUC photo | 0.842 | **0.904** |
+| AUC zones endommagees / saines | 0.924 | **0.982** |
+| Type de dommage, macro-F1 | 0.679 | **0.829** |
+
+Evolution par epoque (rappel photo sur tune a FPR <= 15 %) : 0.604, 0.640, 0.721, 0.728, **0.771**, 0.736. L'epoque 6 recule (debut de sur-apprentissage) ; l'epoque 5 est retenue.
+
+Fichiers rapatries de Colab, empreintes verifiees identiques a celles affichees par le notebook :
+- `models/vehide_finetuned.pt` (8 Mo, float16) : `baad559f55403a4f5c5f7195b5b22f994c8668c0d00a0673fbadc5554ee168e9`
+- `models/vehide_finetuned.json` : `84e1ecfd4c285d12b003a77a1389f8c41310eb9811c8e4e3efdcbe6ac4741175`
+
+Diagnostics sur dev (aucune modification apres ces mesures) : vraies photos (vehide-dev) 62.5 % -> **70.0 %**, dommage reconnu 75 % -> 82.5 %, 0 decision automatique dangereuse ; dev synthetique 93.8 % (inchange).
+
+**Adopte comme modele par defaut** (`vision.DEFAULT_MODEL`). Le modele lineaire reste disponible (`VERICLAIM_VISION_MODEL=models/vehide_head`).
+
+## Gel avant les passages uniques de la phase 6
+
+- Empreinte du code (`vericlaim/`, hors evaluation.py) : `fa7905af446a7bd6fa9895e8ceffd86262a93c16fa3c0befc551d3ce0424dc7f`
+- Passages prevus, une seule fois chacun, apres commit et push : `vehide-test` (jeu scelle `58edc00b...`, **deja passe une fois** avec le modele lineaire) et validation officielle VehiDE (**troisieme passage** ; le modele n'a jamais ete regle dessus).
