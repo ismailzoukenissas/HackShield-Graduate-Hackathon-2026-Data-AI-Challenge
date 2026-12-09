@@ -269,3 +269,41 @@ Diagnostics sur dev (aucune modification apres ces mesures) : vraies photos (veh
 
 - Empreinte du code (`vericlaim/`, hors evaluation.py) : `fa7905af446a7bd6fa9895e8ceffd86262a93c16fa3c0befc551d3ce0424dc7f`
 - Passages prevus, une seule fois chacun, apres commit et push : `vehide-test` (jeu scelle `58edc00b...`, **deja passe une fois** avec le modele lineaire) et validation officielle VehiDE (**troisieme passage** ; le modele n'a jamais ete regle dessus).
+
+## Passages uniques de la phase 6 (modele re-entraine, code gele `fa7905af...`, poids `baad559f...`)
+
+Poids versionnes avant les passages (commit `37365a6` : le `.pt` etait exclu par `.gitignore`, une exception a ete ajoutee pour ce seul fichier ; empreinte inchangee). Chaque passage a ete lance une seule fois ; aucun reglage apres.
+
+### vehide-test (100 dossiers avec vraies photos, deuxieme passage sur ce jeu scelle)
+
+Resultats de la phase 5 conserves dans `results/eval/vehide-test-phase5/`. Rapport : [results/eval/vehide-test/report.md](../results/eval/vehide-test/report.md).
+
+| Mesure | Phase 5 (lineaire, seuil 0.91) | **Phase 6 (re-entraine)** |
+| --- | ---: | ---: |
+| Decision et route correctes | 46 % | **57 %** [47.2 ; 66.3] |
+| Taux de revue humaine (attendu 40 %) | 79 % | 67 % |
+| Precision des decisions automatiques | 95.2 % (20/21) | 87.9 % (29/33) |
+| Decisions automatiques dangereuses | 1 | **4** |
+| Fraude : precision / rappel | 100 % / 35 % | 100 % / **60 %** |
+| Vue declaree coherente (covered_view, n=40) | 50 % | **72.5 %** |
+| Vue contradictoire detectee (n=20) | 35 % | **60 %** |
+| Photo sans dommage renvoyee a un humain (n=20) | 95 % | 80 % |
+| Latence p95 par dossier | - | 209 ms |
+
+Lecture : le modele re-entraine reconnait beaucoup plus souvent le dommage, ce qui debloque le controle de zone (plus d'automatisation correcte et plus de fraudes detectees). Contrepartie : **4 decisions automatiques dangereuses** (CLM-VHT-008, 020, 089, 093), toutes du scenario `photo_no_damage` : une decoupe saine jugee endommagee, avec une vue coherente, a ete acceptee. 4/20 = 20 %, au-dessus des 14.8 % prevus sur tune (Wilson 95 % : [8 % ; 42 %], petit echantillon). Le scenario `covered_no_view` reste a 0 % : sans vue declaree, une photo ne permet pas l'automatisation, par conception.
+
+### Validation officielle VehiDE (troisieme passage, 2 322 photos)
+
+Rapport : [results/vision/vehide_val_finetuned_report.md](../results/vision/vehide_val_finetuned_report.md).
+
+| Mesure | Lineaire, seuil 0.91 (2e passage) | **Re-entraine (3e passage)** | Prevu sur tune |
+| --- | ---: | ---: | ---: |
+| Photos endommagees detectees (rappel) | 0.636 | **0.778** | 0.771 |
+| Fausses alertes sur pseudo-photos saines | 0.139 | 0.176 | 0.148 |
+| Precision photo | 0.866 | 0.862 | - |
+| AUC zones endommagees / saines | 0.920 | **0.981** | 0.982 |
+| Zone : F1 au seuil 0.5 | 0.846 | **0.932** | - |
+| Type de dommage : exactitude / macro-F1 | 0.671 / 0.673 | **0.842 / 0.836** | - / 0.829 |
+| Latence CPU par photo | 96 ms | 415 ms | - |
+
+Le rappel et les metriques par zone et par type generalisent (ecart < 0.01 avec tune). Les fausses alertes depassent la cible de 15 % fixee sur tune (0.176) : **le critere n'est pas tenu sur la validation**, ce qui est coherent avec les 4 cas dangereux de vehide-test. Le seuil n'est pas modifie apres coup ; un recalage du seuil sur un tune plus grand est une amelioration future.

@@ -38,12 +38,15 @@ python -m vericlaim dataset
 python -m vericlaim run data/sample-claim/claim.json -v
 python -m vericlaim run data/synthetic-dataset/claims.json --claim-id CLM-SYN-003
 
-# tests automatises (105 tests)
+# tests automatises (109 tests)
 python -m pytest -q
 
 # evaluation chiffree
 python scripts/generate_eval_set.py              # regenere data/eval/{dev,test,test-v2}
 python -m vericlaim evaluate --split test-v2     # -> results/eval/test-v2/report.md
+# dossiers construits avec de vraies photos VehiDE (necessite data/vehide/, voir section 6)
+python scripts/generate_vehide_claims.py         # -> data/vehide-claims/{dev,test} (non commite)
+python -m vericlaim evaluate --split vehide-dev
 ```
 
 ## 3. Resultats sur les 4 cas imposes (4/4 conformes)
@@ -101,7 +104,7 @@ claim.json --> Reception et validation (invalid_input)
 
 **Etats d'erreur** (ARCHITECTURE.md) : `invalid_input`, `low_quality`, `extraction_failed`, `citation_invalid`, `needs_human_review`, tous testes.
 
-**Partie deterministe / probabiliste** : toute la chaine est deterministe et reproductible (relance identique verifiee). Seul le futur modele de vision (point d'extension [vericlaim/vision.py](vericlaim/vision.py)) serait probabiliste.
+**Partie deterministe / probabiliste** : toute la chaine est deterministe et reproductible (relance identique verifiee). Seul le modele de vision ([vericlaim/vision.py](vericlaim/vision.py)) est appris ; son inference est elle aussi deterministe (poids geles, CPU).
 
 ## 5. Evaluation (dossiers jamais vus)
 

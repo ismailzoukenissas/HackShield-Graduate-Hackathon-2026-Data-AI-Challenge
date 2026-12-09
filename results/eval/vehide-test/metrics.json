@@ -1,60 +1,60 @@
 {
   "split": "vehide-test",
   "n_claims": 100,
-  "code_sha256": "5392e21d81433fcf00c25db1a231483e56e7d8aab1da3eca3ed23d39f9aff966",
+  "code_sha256": "fa7905af446a7bd6fa9895e8ceffd86262a93c16fa3c0befc551d3ce0424dc7f",
   "environment": {
     "python": "3.10.9",
     "machine": "AMD64",
     "llm_calls": 0,
     "external_services": [],
-    "vision_model": "vehide-mobilenetv3-linear"
+    "vision_model": "vehide-finetuned"
   },
   "decision": {
-    "decision_accuracy": 0.71,
-    "route_accuracy": 0.46,
-    "joint_accuracy": 0.46,
+    "decision_accuracy": 0.79,
+    "route_accuracy": 0.57,
+    "joint_accuracy": 0.57,
     "route_confusion": {
       "automatic": {
-        "automatic": 20,
-        "human_review": 40,
+        "automatic": 29,
+        "human_review": 31,
         "fraud_review": 0
       },
       "human_review": {
-        "automatic": 1,
-        "human_review": 19,
+        "automatic": 4,
+        "human_review": 16,
         "fraud_review": 0
       },
       "fraud_review": {
         "automatic": 0,
-        "human_review": 13,
-        "fraud_review": 7
+        "human_review": 8,
+        "fraud_review": 12
       }
     },
     "per_route": {
       "automatic": {
-        "precision": 0.952,
-        "recall": 0.333,
-        "f1": 0.494,
+        "precision": 0.879,
+        "recall": 0.483,
+        "f1": 0.624,
         "support": 60
       },
       "human_review": {
-        "precision": 0.264,
-        "recall": 0.95,
-        "f1": 0.413,
+        "precision": 0.291,
+        "recall": 0.8,
+        "f1": 0.427,
         "support": 20
       },
       "fraud_review": {
         "precision": 1.0,
-        "recall": 0.35,
-        "f1": 0.519,
+        "recall": 0.6,
+        "f1": 0.75,
         "support": 20
       }
     },
     "decision_confusion": {
       "covered": {
-        "covered": 32,
+        "covered": 43,
         "not_covered": 0,
-        "undetermined": 28
+        "undetermined": 17
       },
       "not_covered": {
         "covered": 0,
@@ -62,70 +62,70 @@
         "undetermined": 0
       },
       "undetermined": {
-        "covered": 1,
+        "covered": 4,
         "not_covered": 0,
-        "undetermined": 39
+        "undetermined": 36
       }
     },
-    "human_review_rate_pred": 0.79,
+    "human_review_rate_pred": 0.67,
     "human_review_rate_expected": 0.4,
-    "automation_rate": 0.21,
-    "automatic_precision": 0.952,
-    "unsafe_automatic_count": 1,
-    "safe_deferral_count": 40
+    "automation_rate": 0.33,
+    "automatic_precision": 0.879,
+    "unsafe_automatic_count": 4,
+    "safe_deferral_count": 31
   },
   "citations": {
     "decisions_without_invalid_citation_rate": 1.0,
     "final_decisions_with_valid_evidence_and_clause_rate": 1.0,
-    "required_clauses_recall": 0.58,
+    "required_clauses_recall": 0.71,
     "required_clauses_recall_when_route_correct": 1.0
   },
   "eligible_amount": {
-    "n": 32,
+    "n": 43,
     "exact_rate": 1.0
   },
   "fraud": {
     "definition": "positif = route fraud_review ; label = scenario de fraude injecte",
     "confusion": {
-      "tp": 7,
+      "tp": 12,
       "fp": 0,
-      "fn": 13,
+      "fn": 8,
       "tn": 80
     },
     "precision": 1.0,
-    "recall": 0.35,
-    "f1": 0.519,
-    "roc_auc_score": 0.496,
-    "score_positive_mean": 0.231,
-    "score_negative_mean": 0.154,
+    "recall": 0.6,
+    "f1": 0.75,
+    "roc_auc_score": 0.725,
+    "score_positive_mean": 0.361,
+    "score_negative_mean": 0.121,
     "threshold_sweep_analysis_only": [
       {
         "threshold": 0.2,
-        "precision": 0.137,
-        "recall": 0.35,
-        "f1": 0.197,
-        "flagged": 51
+        "precision": 0.286,
+        "recall": 0.6,
+        "f1": 0.387,
+        "flagged": 42
       },
       {
         "threshold": 0.3,
         "precision": 1.0,
-        "recall": 0.35,
-        "f1": 0.519,
-        "flagged": 7
+        "recall": 0.6,
+        "f1": 0.75,
+        "flagged": 12
       },
       {
         "threshold": 0.4,
         "precision": 1.0,
-        "recall": 0.35,
-        "f1": 0.519,
-        "flagged": 7
+        "recall": 0.6,
+        "f1": 0.75,
+        "flagged": 12
       },
       {
         "threshold": 0.5,
         "precision": 1.0,
-        "recall": 0.35,
-        "f1": 0.519,
-        "flagged": 7
+        "recall": 0.6,
+        "f1": 0.75,
+        "flagged": 12
       },
       {
         "threshold": 0.6,
@@ -169,46 +169,46 @@
       "n": 0
     },
     "image_damaged_photo": {
-      "accuracy": 0.55,
+      "accuracy": 0.68,
       "n": 100
     }
   },
   "operations": {
-    "latency_ms_mean": 194.61,
-    "latency_ms_p50": 111.46,
-    "latency_ms_p95": 148.88,
-    "latency_ms_max": 8425.99,
-    "wall_clock_s": 19.47,
+    "latency_ms_mean": 214.14,
+    "latency_ms_p50": 190.35,
+    "latency_ms_p95": 208.56,
+    "latency_ms_max": 3178.13,
+    "wall_clock_s": 21.42,
     "steps": {
       "intake": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 1.72
+        "mean_ms": 1.55
       },
       "form_agent": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 0.2
+        "mean_ms": 0.15
       },
       "policy_agent": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 0.08
+        "mean_ms": 0.06
       },
       "image_agent": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 185.5
+        "mean_ms": 200.97
       },
       "document_agent": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 0.87
+        "mean_ms": 6.79
       },
       "consistency_audit": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 0.13
+        "mean_ms": 0.11
       },
       "fraud_aggregator": {
         "runs": 100,
@@ -223,24 +223,24 @@
       "contract_retrieval": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 4.85
+        "mean_ms": 3.58
       },
       "arbiter": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 0.09
+        "mean_ms": 0.07
       },
       "citation_validation": {
         "runs": 100,
         "failure_rate": 0.0,
-        "mean_ms": 0.03
+        "mean_ms": 0.02
       }
     },
     "error_states": {
-      "needs_human_review": 79,
+      "needs_human_review": 67,
       "low_quality": 3
     },
-    "estimated_cost_per_claim_usd": 2.7e-06,
+    "estimated_cost_per_claim_usd": 2.97e-06,
     "cost_assumption": "CPU seul, 0.05 USD/vCPU-h, 0 appel API payant"
   },
   "per_scenario": {
@@ -252,57 +252,57 @@
     },
     "covered_view": {
       "n": 40,
-      "joint_ok": 20,
-      "route_ok": 20,
-      "joint_accuracy": 0.5
+      "joint_ok": 29,
+      "route_ok": 29,
+      "joint_accuracy": 0.725
     },
     "fraud_zone_mismatch": {
       "n": 20,
-      "joint_ok": 7,
-      "route_ok": 7,
-      "joint_accuracy": 0.35
+      "joint_ok": 12,
+      "route_ok": 12,
+      "joint_accuracy": 0.6
     },
     "photo_no_damage": {
       "n": 20,
-      "joint_ok": 19,
-      "route_ok": 19,
-      "joint_accuracy": 0.95
+      "joint_ok": 16,
+      "route_ok": 16,
+      "joint_accuracy": 0.8
     }
   },
   "confidence_intervals_95": {
     "decision_accuracy": {
-      "value": 0.71,
-      "ci95": [
-        0.62,
-        0.8
-      ]
-    },
-    "route_accuracy": {
-      "value": 0.46,
-      "ci95": [
-        0.36,
-        0.56
-      ]
-    },
-    "joint_accuracy": {
-      "value": 0.46,
-      "ci95": [
-        0.36,
-        0.56
-      ]
-    },
-    "human_review_rate": {
       "value": 0.79,
       "ci95": [
         0.71,
         0.87
       ]
     },
-    "automatic_precision": {
-      "value": 0.952,
+    "route_accuracy": {
+      "value": 0.57,
       "ci95": [
-        0.85,
-        1.0
+        0.48,
+        0.67
+      ]
+    },
+    "joint_accuracy": {
+      "value": 0.57,
+      "ci95": [
+        0.48,
+        0.67
+      ]
+    },
+    "human_review_rate": {
+      "value": 0.67,
+      "ci95": [
+        0.57,
+        0.76
+      ]
+    },
+    "automatic_precision": {
+      "value": 0.879,
+      "ci95": [
+        0.758,
+        0.972
       ]
     },
     "fraud_precision": {
@@ -313,51 +313,51 @@
       ]
     },
     "fraud_recall": {
-      "value": 0.35,
+      "value": 0.6,
       "ci95": [
-        0.15,
-        0.571
+        0.381,
+        0.81
       ]
     },
     "fraud_f1": {
-      "value": 0.519,
+      "value": 0.75,
       "ci95": [
-        0.261,
-        0.727
+        0.552,
+        0.895
       ]
     }
   },
   "wilson_intervals_95": {
     "joint_accuracy": {
-      "k": 46,
+      "k": 57,
       "n": 100,
       "ci95": [
-        0.366,
-        0.557
+        0.472,
+        0.663
       ]
     },
     "automatic_precision": {
-      "k": 20,
-      "n": 21,
+      "k": 29,
+      "n": 33,
       "ci95": [
-        0.773,
-        0.992
+        0.727,
+        0.952
       ]
     },
     "fraud_precision": {
-      "k": 7,
-      "n": 7,
+      "k": 12,
+      "n": 12,
       "ci95": [
-        0.646,
+        0.757,
         1.0
       ]
     },
     "fraud_recall": {
-      "k": 7,
+      "k": 12,
       "n": 20,
       "ci95": [
-        0.181,
-        0.567
+        0.387,
+        0.781
       ]
     }
   },
