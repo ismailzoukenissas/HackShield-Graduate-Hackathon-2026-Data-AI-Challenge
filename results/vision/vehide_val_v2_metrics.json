@@ -1,0 +1,188 @@
+{
+  "split": "VehiDE validation officielle (0Val_via_annos.json)",
+  "images": 2322,
+  "model_files_sha256": {
+    "npz": "5a6c36fd472601491c9b37d95f2a24e3d3d6f73f858d7c013855e62636ca2b67",
+    "json": "f79d2cd652f6d4f34bcc3f67dc4a4213a5f864cf3f0f90e8745f7677428a3ee8"
+  },
+  "model_meta": {
+    "model": "vehide-mobilenetv3-linear",
+    "version": 2,
+    "heads": "v1-decoupes",
+    "backbone": "torchvision mobilenet_v3_large IMAGENET1K_V2 (fige)",
+    "classes_vi": [
+      "tray_son",
+      "mop_lom",
+      "rach",
+      "mat_bo_phan",
+      "be_den",
+      "thung",
+      "vo_kinh"
+    ],
+    "classes_en": [
+      "scratch",
+      "dent",
+      "tear",
+      "missing_part",
+      "broken_lamp",
+      "puncture",
+      "broken_glass"
+    ],
+    "image_threshold": 0.91,
+    "aggregation": "max",
+    "training": {
+      "vehide_split": "train (0Train_via_annos.json) uniquement",
+      "fit_images": 9877,
+      "tune_images": 1744,
+      "shuffle_seed": 0,
+      "target_fpr_tune": 0.15,
+      "selection": "tetes x regle x seuil choisis sur tune : FPR <= 15 %, rappel maximal"
+    },
+    "v2_candidate": {
+      "fit_positive": 68148,
+      "fit_negative": 80661,
+      "grid_cells_clean_max_fraction": 0.02,
+      "grid_cells_damaged_min_fraction": 0.15,
+      "C_damage": 0.003,
+      "damage_auc_tune_crops_and_cells": 0.8927
+    },
+    "tune_metrics": {
+      "type_macro_f1": 0.6789,
+      "image_recall": 0.6351,
+      "image_fpr_clean": 0.1417,
+      "image_auc": 0.8415
+    },
+    "v1_training": {
+      "vehide_split": "train (0Train_via_annos.json) uniquement",
+      "images_used": 11621,
+      "fit_images": 9877,
+      "tune_images": 1744,
+      "shuffle_seed": 0,
+      "fit_positive_crops": 22940,
+      "fit_negative_crops": 20028,
+      "C_damage": 0.01,
+      "C_type": 0.01,
+      "feature_extraction_s": 912
+    }
+  },
+  "aggregation": "max",
+  "patch_damage": {
+    "n_damaged": 5388,
+    "n_clean": 4702,
+    "roc_auc": 0.9202,
+    "precision@0.5": 0.8632,
+    "recall@0.5": 0.83,
+    "f1@0.5": 0.8462
+  },
+  "damage_type": {
+    "n": 5388,
+    "accuracy": 0.6713,
+    "macro_f1": 0.6731,
+    "per_class_f1": {
+      "scratch": 0.7231,
+      "dent": 0.619,
+      "tear": 0.5406,
+      "missing_part": 0.7209,
+      "broken_lamp": 0.7419,
+      "puncture": 0.5789,
+      "broken_glass": 0.7872
+    },
+    "confusion": [
+      [
+        1290,
+        261,
+        183,
+        30,
+        68,
+        114,
+        48
+      ],
+      [
+        133,
+        611,
+        89,
+        43,
+        19,
+        20,
+        27
+      ],
+      [
+        103,
+        103,
+        456,
+        56,
+        42,
+        90,
+        15
+      ],
+      [
+        8,
+        14,
+        28,
+        341,
+        12,
+        19,
+        17
+      ],
+      [
+        11,
+        14,
+        30,
+        18,
+        355,
+        9,
+        11
+      ],
+      [
+        13,
+        13,
+        28,
+        13,
+        7,
+        231,
+        5
+      ],
+      [
+        16,
+        16,
+        8,
+        6,
+        6,
+        5,
+        333
+      ]
+    ],
+    "majority_baseline_accuracy": 0.3701
+  },
+  "photo_level": {
+    "threshold_from_tune": 0.91,
+    "damaged_photos": 2322,
+    "clean_region_pseudo_photos": 1644,
+    "tp": 1476,
+    "fn": 846,
+    "fp": 228,
+    "tn": 1416,
+    "recall": 0.6357,
+    "precision": 0.8662,
+    "f1": 0.7332,
+    "false_positive_rate_clean": 0.1387
+  },
+  "photo_multilabel_types": {
+    "micro_f1": 0.4936,
+    "macro_f1": 0.4855,
+    "per_class_f1": {
+      "scratch": 0.469,
+      "dent": 0.4508,
+      "tear": 0.4625,
+      "missing_part": 0.6276,
+      "broken_lamp": 0.5016,
+      "puncture": 0.179,
+      "broken_glass": 0.7083
+    }
+  },
+  "latency_ms_per_photo_cpu": {
+    "mean": 153.9,
+    "p95": 175.7
+  },
+  "total_eval_s": 1912
+}

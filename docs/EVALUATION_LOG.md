@@ -206,3 +206,36 @@ Diagnostics sur dev (aucune modification du pipeline apres ces mesures) :
 - Empreinte du code (`vericlaim/`, hors evaluation.py) : `5392e21d81433fcf00c25db1a231483e56e7d8aab1da3eca3ed23d39f9aff966`
 - Modele : `models/vehide_head.npz` `5a6c36fd...` (poids v1), `models/vehide_head.json` `f79d2cd6...` (regle max, seuil 0.91)
 - Passages prevus, une seule fois chacun, apres commit et push : `vehide-test` (100 dossiers, jeu scelle `58edc00b...`) ; second passage sur la validation officielle VehiDE (`--tag v2`).
+
+## Passage unique VEHIDE-TEST (100 dossiers a vraies photos, code gele `5392e21d...`, commit `8e45cf5` pousse avant le passage)
+
+`decision 71.0 % | route 46.0 % | conjointe 46.0 % [36.6 ; 55.7] | revue humaine 79 % | precision des decisions automatiques 95.2 % (20/21) [77.3 ; 99.2] | auto dangereuses 1 | fraude P 1.00 (7/7) / R 0.35 (7/20) | citations valides 100 %`
+
+Resultats publies tels quels. Lecture par etape :
+
+| Mesure | Resultat |
+| --- | --- |
+| Photos endommagees reconnues par la vision (80 dossiers) | **48.8 %** (rappel tune : 63.5 %) |
+| Photos saines jugees endommagees | 1 sur 17 lisibles (3 decoupes rejetees comme trop floues) |
+| Couvert + vue coherente, dommage reconnu -> acceptation automatique correcte | **20 / 20** |
+| Vue incompatible, dommage reconnu -> revue fraude | **7 / 7** |
+| Couvert sans vue declaree -> automatique | 0 / 20 (controle de zone non executable, par construction) |
+
+Conclusions :
+- **La vue declaree fonctionne exactement comme prevu** : quand le dommage est reconnu, 100 % des dossiers coherents sont acceptes automatiquement et 100 % des vues incompatibles partent en revue fraude. Sans vue, aucun dossier ne peut etre automatise.
+- **Le goulot d'etranglement est la vision** : seulement 49 % des photos endommagees de la validation sont reconnues au seuil prudent 0.91. C'est le prix du choix "au plus 15 % de fausses alertes" ; les photos manquees partent en revue humaine (erreur prudente).
+- **1 decision automatique dangereuse** (CLM-VHT-020) : une decoupe saine jugee endommagee, avec une vue coherente, a ete acceptee. C'est le risque residuel identifie d'avance ; il reste rare (1 sur 17).
+- Taux de revue humaine eleve (79 %) : le systeme reste prudent sur de vraies photos.
+
+## Second passage sur la validation officielle VehiDE (modele gele `8e45cf5` : poids v1, regle max, seuil 0.91)
+
+La validation a deja ete vue une fois (passage v1). Le nouveau point de fonctionnement a ete choisi sur tune uniquement, avant ce passage. Resultats : [results/vision/vehide_val_v2_report.md](../results/vision/vehide_val_v2_report.md).
+
+| Niveau photo (2 322 photos endommagees, 1 644 pseudo-photos saines) | v1 (seuil 0.64) | **phase 5 (seuil 0.91)** | prevu sur tune |
+| --- | ---: | ---: | ---: |
+| Fausses alertes sur zones saines | 0.493 | **0.139** | 0.142 |
+| Rappel (photos endommagees) | 0.901 | **0.636** | 0.635 |
+| Precision | 0.721 | **0.866** | - |
+| F1 | 0.801 | 0.733 | - |
+
+Les valeurs mesurees correspondent a celles prevues sur tune : le choix du seuil generalise. Les metriques par zone et par type sont identiques au premier passage (memes poids). Ecart a noter : sur les 80 photos endommagees du jeu vehide-test, le rappel est de 0.49 (petit echantillon, photos recompressees en JPEG par le generateur).
