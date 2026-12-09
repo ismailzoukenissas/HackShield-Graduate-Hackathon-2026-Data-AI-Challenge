@@ -151,7 +151,7 @@ $env:VERICLAIM_VISION = "off"                        # desactiver la vision
 | Type de dommage : exactitude (reference 0.370) / macro-F1 | 0.671 / 0.673 | **0.842 / 0.836** |
 | Photo endommagee : rappel | 0.636 | **0.778** |
 | Photo : fausses alertes sur zones saines (cible 15 %) | 0.139 | 0.176 |
-| Latence CPU par photo | 96 ms | 415 ms |
+| Latence CPU par photo | 154 ms | 415 ms |
 
 Rapports : [results/vision/vehide_val_finetuned_report.md](results/vision/vehide_val_finetuned_report.md), [results/vision/vehide_val_v2_report.md](results/vision/vehide_val_v2_report.md). La validation a ete vue trois fois (une par modele gele), chaque passage etant journalise avant d'etre lance.
 

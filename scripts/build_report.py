@@ -273,6 +273,10 @@ def build():
     t1 = load(RES / "eval" / "test" / "metrics.json")
     t2 = load(RES / "eval" / "test-v2" / "metrics.json")
     vis = load(RES / "vision" / "vehide_val_metrics.json")
+    vis2 = load(RES / "vision" / "vehide_val_v2_metrics.json")
+    visf = load(RES / "vision" / "vehide_val_finetuned_metrics.json")
+    vt5 = load(RES / "eval" / "vehide-test-phase5" / "metrics.json")
+    vt6 = load(RES / "eval" / "vehide-test" / "metrics.json")
     syn = {c: load(RES / "synthetic" / f"CLM-SYN-00{c}.json") for c in "1234"}
     syn = {c: d.get("decision", d) if isinstance(d.get("decision"), dict) else d for c, d in syn.items()}
     test_report = (RES / "test-report.txt").read_text(encoding="utf-8", errors="replace").strip().splitlines()
@@ -323,8 +327,11 @@ def build():
         f"decisions automatiques de <b>{pct(d2['automatic_precision'])}</b>, la precision de la detection de fraude "
         f"de <b>{pct(f2['precision'])}</b> (rappel {pct(f2['recall'])}), avec <b>100 %</b> de citations valides, "
         f"une latence p95 de {o2['latency_ms_p95']:.0f} ms et un cout quasi nul (aucun appel a un LLM payant). "
-        f"Un modele de vision entraine sur VehiDE atteint une AUC de {vis['patch_damage']['roc_auc']:.2f} sur la "
-        f"validation officielle."))
+        f"Un modele de vision re-entraine sur GPU a partir de VehiDE atteint une AUC de "
+        f"{visf['patch_damage']['roc_auc']:.2f} et une exactitude de type de {visf['damage_type']['accuracy']:.2f} sur la "
+        f"validation officielle. Avec la vue de prise declaree par l'assure, il permet de traiter de vrais dossiers photo "
+        f"({pct(vt6['decision']['joint_accuracy'], 0)} de decision + route correctes sur 100 dossiers scelles, "
+        f"{vt6['decision']['unsafe_automatic_count']} acceptations automatiques a tort, publiees)."))
     s.append(PageBreak())
 
     # ---------------- 1. Description
@@ -575,7 +582,61 @@ def build():
     s.append(P(
         "Les mesures de validation sont tres proches de celles de tune (AUC 0.920 contre 0.924) : pas de "
         "sur-apprentissage visible. Les classes distinctes (vitre, phare) sont bien reconnues ; rayure, bosse et "
-        "dechirure se confondent."))
+        "dechirure se confondent. Ces chiffres sont ceux du premier modele (lineaire) ; la section 7.5 decrit le modele "
+        "re-entraine adopte ensuite."))
+
+    # ---------------- 7.5 Phases 5 et 6
+    s.append(P("7.5 Vision sur vraies photos : vue declaree et modele re-entraine (phases 5 et 6)", H2))
+    s.append(P(
+        "Deux faiblesses limitaient la vision : une photo ne donne pas le cote du vehicule (le controle de zone restait "
+        "non executable) et le taux de fausses alertes etait de 49 %. Trois ajouts y repondent, avec le meme protocole "
+        "(choix sur tune uniquement, critere fixe d'avance : au plus 15 % de fausses alertes, rappel maximal ; code gele "
+        "et pousse avant chaque passage unique)."))
+    s += bullets([
+        "<b>Vue declaree (capture guidee)</b> : chaque photo peut porter <font face='Courier'>\"view\": \"front_left\"</font>. "
+        "Si le modele voit un dommage, les zones de la vue sont comparees au devis : coherent, acceptation possible "
+        "(confiance plafonnee a 0.75, marquee non verifiee visuellement) ; incompatible, contradiction materielle et revue "
+        "fraude. Une vue ne rattrape jamais une photo sans dommage.",
+        "<b>Point de fonctionnement</b> du modele lineaire choisi sur tune : seuil 0.91 (fausses alertes 0.49 vers 0.14).",
+        f"<b>Modele re-entraine sur GPU</b> (Colab, Tesla T4) : EfficientNet-B0 de bout en bout, "
+        f"{visf['model_meta']['training']['epochs']} epoques, epoque {visf['model_meta']['training']['best_epoch']} retenue sur tune, "
+        "adopte car meilleur que le modele en place sur tune. Notebook versionne, poids de 8 Mo en float16, inference CPU.",
+    ])
+    tmf = visf["model_meta"]["tune_metrics"]
+    def ph(v): return v["photo_level"]
+    s.append(table([
+        ["Validation officielle VehiDE (2 322 photos)", "Lineaire seuil 0.91", "<b>Re-entraine</b>", "Prevu sur tune"],
+        ["Photos endommagees detectees (rappel)", f"{ph(vis2)['recall']:.3f}", f"<b>{ph(visf)['recall']:.3f}</b>", f"{tmf['image_recall']:.3f}"],
+        ["Fausses alertes sur zones saines (cible 0.15)", f"{ph(vis2)['false_positive_rate_clean']:.3f}", f"{ph(visf)['false_positive_rate_clean']:.3f}", f"{tmf['image_fpr_clean']:.3f}"],
+        ["Zone endommagee / saine : ROC-AUC", f"{vis2['patch_damage']['roc_auc']:.3f}", f"<b>{visf['patch_damage']['roc_auc']:.3f}</b>", f"{tmf['patch_auc']:.3f}"],
+        ["Type de dommage : exactitude / macro-F1", f"{vis2['damage_type']['accuracy']:.3f} / {vis2['damage_type']['macro_f1']:.3f}",
+         f"<b>{visf['damage_type']['accuracy']:.3f} / {visf['damage_type']['macro_f1']:.3f}</b>", f"- / {tmf['type_macro_f1']:.3f}"],
+        ["Latence CPU par photo", f"{vis2['latency_ms_per_photo_cpu']['mean']:.0f} ms", f"{visf['latency_ms_per_photo_cpu']['mean']:.0f} ms", "-"],
+    ], [6.6, 3.2, 3.6, 2.6]))
+    s.append(P(
+        "Le rappel et les mesures par zone et par type generalisent (ecart inferieur a 0.01 avec tune). Les fausses alertes "
+        f"({ph(visf)['false_positive_rate_clean']:.3f}) <b>depassent la cible de 0.15</b> : le seuil n'a pas ete modifie apres coup. "
+        "La validation a ete vue trois fois, une fois par modele gele ; chaque passage est journalise.", SMALL))
+
+    def sc(m, k): return m["per_scenario"][k]["joint_accuracy"]
+    s.append(table([
+        ["vehide-test : 100 dossiers scelles, vraies photos VehiDE", "Phase 5 (lineaire)", "<b>Phase 6 (re-entraine)</b>"],
+        ["Decision + route correctes", pct(vt5["decision"]["joint_accuracy"], 0), f"<b>{pct(vt6['decision']['joint_accuracy'], 0)}</b>"],
+        ["Vue coherente, acceptation attendue (n=40)", pct(sc(vt5, "covered_view"), 1), pct(sc(vt6, "covered_view"), 1)],
+        ["Vue contradictoire, revue fraude attendue (n=20)", pct(sc(vt5, "fraud_zone_mismatch"), 0), pct(sc(vt6, "fraud_zone_mismatch"), 0)],
+        ["Photo sans dommage, revue humaine attendue (n=20)", pct(sc(vt5, "photo_no_damage"), 0), pct(sc(vt6, "photo_no_damage"), 0)],
+        ["Sans vue declaree, revue humaine par conception (n=20)", pct(sc(vt5, "covered_no_view"), 0), pct(sc(vt6, "covered_no_view"), 0)],
+        ["Fraude : precision / rappel", f"{pct(vt5['fraud']['precision'], 0)} / {pct(vt5['fraud']['recall'], 0)}",
+         f"{pct(vt6['fraud']['precision'], 0)} / <b>{pct(vt6['fraud']['recall'], 0)}</b>"],
+        ["Taux de revue humaine (attendu 40 %)", pct(vt5["decision"]["human_review_rate_pred"], 0), pct(vt6["decision"]["human_review_rate_pred"], 0)],
+        ["Acceptations automatiques a tort", str(vt5["decision"]["unsafe_automatic_count"]), f"<b>{vt6['decision']['unsafe_automatic_count']}</b>"],
+    ], [8.6, 3.6, 4.0]))
+    s.append(P(
+        "Le scenario <i>sans vue declaree</i> est attendu en acceptation automatique par le generateur ; le systeme le renvoie "
+        "volontairement a un humain (photo seule, cote inconnu), d'ou 0 %. Le modele re-entraine debloque nettement plus de "
+        "dossiers et de fraudes. En contrepartie, il cause <b>4 acceptations automatiques a tort</b> (CLM-VHT-008, 020, 089, 093) : "
+        "des photos sans dommage jugees endommagees avec une vue coherente, soit 4/20 contre environ 15 % prevus sur tune "
+        "(Wilson [8 ; 42] %). Ces chiffres sont publies tels quels. Le jeu vehide-test etait passe une premiere fois en phase 5.", SMALL))
     s.append(PageBreak())
 
     # ---------------- 8. Exemples
@@ -608,8 +669,10 @@ def build():
         "<b>Exclusion</b> : les 2 refus automatiques de V2-001 et V2-079 sont des faux positifs d'exclusion mecanique, dus "
         "au bug de sous-chaine. Corrige par la recherche en mot entier (9 tests ajoutes) ; sur ces memes dossiers "
         "(deja vus), 0 decision automatique erronee apres correction.",
-        f"<b>Vision</b> : {pct(pl['false_positive_rate_clean'], 0)} des pseudo-photos saines sont jugees endommagees. Sans "
-        "consequence sur la decision : une photo seule ne suffit jamais a une acceptation automatique.",
+        f"<b>Vision</b> : {pct(pl['false_positive_rate_clean'], 0)} des pseudo-photos saines sont jugees endommagees par le premier "
+        f"modele, {pct(visf['photo_level']['false_positive_rate_clean'], 0)} par le modele re-entraine. Avec une vue declaree "
+        f"coherente, une telle fausse alerte peut conduire a une acceptation automatique a tort : "
+        f"{vt6['decision']['unsafe_automatic_count']} cas sur 100 dossiers vehide-test (section 7.5).",
         f"<b>Sur-revue</b> : {d2['safe_deferral_count']} dossiers qui auraient pu etre acceptes automatiquement sont envoyes "
         "a un humain. C'est le cout de la prudence.",
     ])
@@ -664,18 +727,22 @@ def build():
         ["Mesure", "Valeur"],
         ["Latence par dossier (moyenne / p50 / p95 / max)", f"{o2['latency_ms_mean']:.0f} / {o2['latency_ms_p50']:.0f} / {o2['latency_ms_p95']:.0f} / {o2['latency_ms_max']:.0f} ms"],
         ["96 dossiers de test-v2", f"{o2['wall_clock_s']:.1f} s au total"],
-        ["Analyse d'une photo par le modele de vision (CPU)", f"{vis['latency_ms_per_photo_cpu']['mean']:.0f} ms"],
+        ["Analyse d'une photo par le modele de vision (CPU)", f"{visf['latency_ms_per_photo_cpu']['mean']:.0f} ms (re-entraine) ; {vis['latency_ms_per_photo_cpu']['mean']:.0f} ms (lineaire)"],
+        ["Dossier avec vraie photo (vehide-test, p95)", f"{vt6['operations']['latency_ms_p95']:.0f} ms"],
         ["Cout estime par dossier", f"{o2['estimated_cost_per_claim_usd']:.1e} USD ({o2['cost_assumption']})"],
         ["Taux d'echec par etape", "0 % sur les 11 etapes (aucune exception non geree)"],
-        ["Entrainement vision", f"{vis['model_meta']['training']['feature_extraction_s'] // 60} min d'extraction de caracteristiques sur CPU, sans GPU"],
-        ["Materiel", "Poste Windows, 8 coeurs, 32 Go de RAM, aucun GPU"],
+        ["Entrainement vision", f"lineaire : {vis['model_meta']['training']['feature_extraction_s'] // 60} min sur CPU ; re-entraine : 6 epoques sur GPU {visf['model_meta']['training']['device']} (Google Colab)"],
+        ["Materiel", "Poste Windows, 8 coeurs, 32 Go de RAM, sans GPU (inference) ; Colab T4 pour l'entrainement seulement"],
     ], [8.0, 9.0]))
     s.append(P("Limites", H2))
     s += bullets([
         "Evaluation sur dossiers <b>synthetiques</b> : les formulations reelles sont plus variees ; l'auteur des regles a aussi ecrit les jeux de test (biais declare).",
         "Echantillons petits (96 dossiers) : intervalles de confiance larges (decision + route [68 ; 84] %).",
         "Extraction par regles : une formulation de zone jamais vue fait echouer l'extraction (sans danger : revue humaine).",
-        "Vision : le cote du vehicule n'est pas determinable sur une photo rapprochee, donc la photo n'active pas a elle seule le controle de zone ; 49 % de fausses alertes au niveau photo ; confusion rayure / bosse / dechirure.",
+        f"Vision : {pct(visf['photo_level']['false_positive_rate_clean'], 0)} de fausses alertes au niveau photo (cible de 15 % non tenue sur la validation), "
+        "d'ou des acceptations automatiques a tort sur vraies photos (4/100) ; le cote du vehicule repose sur la vue declaree par l'assure, non verifiee "
+        "par l'image ; VehiDE ne contient aucune voiture intacte, les fausses alertes sont mesurees sur des zones saines decoupees.",
+        "Les dossiers vehide sont des assemblages synthetiques de vraies photos : ils testent la vision en conditions reelles, pas la variete des vrais dossiers.",
         "Fraude subtile (un seul petit signal) non detectee au seuil 0.5.",
         "Pas d'OCR : un devis scanne en image n'est pas lu (signale en extraction_failed).",
         "Les chiffres apres le correctif \"panne\" sont mesures sur des jeux deja vus : la mesure officielle reste 77.1 %.",
@@ -692,16 +759,18 @@ def build():
         "<b>Defauts de securite reveles par l'evaluation</b> : acceptation automatique malgre un controle non execute (test v1), "
         "regle des zones asymetrique, recherche par sous-chaine (\"panne\" dans \"panneau\", \"dent\" dans \"accident\"). Chacun a ete "
         "corrige avec un test de non-regression.",
-        "<b>Vision sans GPU</b> : choix d'un reseau leger fige et de tetes lineaires pour entrainer sur 11 621 photos en 15 minutes sur CPU.",
+        "<b>Vision sans GPU local</b> : d'abord un reseau leger fige et des tetes lineaires (15 minutes sur CPU), puis un re-entrainement "
+        "complet sur un GPU Colab gratuit, avec un notebook qui reproduit exactement la coupe fit / tune et la regle de selection.",
+        "<b>Resultat negatif publie</b> : une seconde version des tetes lineaires (exemples difficiles) a degrade les mesures sur tune ; elle n'a pas ete adoptee.",
         "<b>VehiDE ne contient aucune voiture intacte</b> : les exemples sains sont des zones saines des memes photos, ce qui "
         "explique le taux de fausses alertes.",
         "<b>Mesurer honnetement</b> : le bootstrap donnait un intervalle [1 ; 1] trompeur pour 12/12 ; ajout des intervalles de Wilson.",
     ])
     s.append(P("Ameliorations prevues", H2))
     s += bullets([
-        "Prise de photo guidee : l'assure indique la vue de chaque photo (avant gauche, arriere...), ce qui permet le controle de zone et reduit la revue humaine.",
-        "Vision : agregation sur au moins deux zones et seuil vise par taux de fausses alertes ; apprentissage sur les erreurs (hard negatives) ; reseau plus puissant.",
-        "Evaluation de bout en bout sur des dossiers construits a partir de vraies photos VehiDE.",
+        "<i>Realise depuis la premiere version :</i> vue declaree (capture guidee), seuil choisi par taux de fausses alertes, reseau re-entraine sur GPU, evaluation sur dossiers a vraies photos (section 7.5).",
+        "Vision : reduire les fausses alertes (vraies photos de voitures intactes comme negatifs, seuil recale sur un tune plus grand) ; verifier la vue declaree par un classifieur d'angle de prise de vue.",
+        "Exiger au moins deux photos concordantes avant une acceptation automatique sur vraies photos.",
         "Seuil de fraude choisi sur dev (0.3 semble meilleur) puis verifie sur un nouveau jeu scelle.",
         "Lexique de zones etendu et extraction assistee par un LLM, sous controle du meme schema et du meme validateur de citations.",
         "OCR pour les devis scannes ; evaluation sur de vrais dossiers anonymises.",
@@ -717,13 +786,16 @@ def build():
         "python -m vericlaim dataset&nbsp;&nbsp;&nbsp;&nbsp;# 4 cas officiels<br/>"
         "python -m vericlaim evaluate --split test-v2&nbsp;&nbsp;&nbsp;&nbsp;# evaluation<br/>"
         "python -m vericlaim demo&nbsp;&nbsp;&nbsp;&nbsp;# demo CLI<br/>"
+        "python scripts/eval_vehide.py --model models/vehide_finetuned --tag finetuned&nbsp;&nbsp;&nbsp;&nbsp;# vision (necessite VehiDE)<br/>"
+        "notebooks/vehide_finetune_colab.ipynb&nbsp;&nbsp;&nbsp;&nbsp;# re-entrainement GPU (Colab)<br/>"
         "pip install -r requirements-demo.txt ; streamlit run app/streamlit_app.py<br/>"
         "pip install -r requirements-report.txt ; python scripts/build_report.py&nbsp;&nbsp;&nbsp;&nbsp;# ce rapport", code))
     s.append(Spacer(1, 6))
     s.append(P(
         "Historique verifiable (git log) : 09e45f1 test v1 gele ; fb1fc87 correction de securite ; f76f021 test-v2 scelle ; "
         "8ca3c53 code gele pour test-v2 ; f53e1d2 resultats test-v2 ; d95bec3 correctif mot entier ; dc76fa5 modele vision gele ; "
-        "04e8584 resultats vision. Journal complet : docs/EVALUATION_LOG.md.", SMALL))
+        "04e8584 resultats vision ; 8e45cf5 gel phase 5 ; 9020539 resultats phase 5 ; 0d41edc et 37365a6 gel phase 6 (modele re-entraine) ; "
+        "86516ca resultats phase 6. Journal complet : docs/EVALUATION_LOG.md.", SMALL))
 
     out = OUT_DIR / f"VeriClaim_Rapport_{team['team_name']}.pdf"
     doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm,

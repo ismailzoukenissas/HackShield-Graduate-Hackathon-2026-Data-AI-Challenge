@@ -304,6 +304,6 @@ Rapport : [results/vision/vehide_val_finetuned_report.md](../results/vision/vehi
 | AUC zones endommagees / saines | 0.920 | **0.981** | 0.982 |
 | Zone : F1 au seuil 0.5 | 0.846 | **0.932** | - |
 | Type de dommage : exactitude / macro-F1 | 0.671 / 0.673 | **0.842 / 0.836** | - / 0.829 |
-| Latence CPU par photo | 96 ms | 415 ms | - |
+| Latence CPU par photo | 154 ms | 415 ms | - |
 
 Le rappel et les metriques par zone et par type generalisent (ecart < 0.01 avec tune). Les fausses alertes depassent la cible de 15 % fixee sur tune (0.176) : **le critere n'est pas tenu sur la validation**, ce qui est coherent avec les 4 cas dangereux de vehide-test. Le seuil n'est pas modifie apres coup ; un recalage du seuil sur un tune plus grand est une amelioration future.
