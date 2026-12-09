@@ -17,6 +17,7 @@ data/vehide/*
 data/eval-hidden/raw/
 models/*.pt
 models/*.pth
+!models/vehide_finetuned.pt
 .venv/
 venv/
 *.egg-info/
