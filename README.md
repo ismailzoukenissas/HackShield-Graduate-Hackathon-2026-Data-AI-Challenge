@@ -3,8 +3,8 @@
 > Branche `BRANCH_AIAC24`. Prototype de tri et d'arbitrage de sinistres automobiles qui produit une **decision explicable et tracable**, un **score de risque de fraude** et un **projet de lettre**. La documentation d'origine du kit de depart est conservee en bas de page.
 
 **En bref**
-- Chaine **100 % locale et deterministe** : aucune cle API, aucun service cloud, cout d'environ 0 EUR par dossier, environ 20-75 ms par dossier.
-- **4 modalites** croisees : formulaire, police, images (dont un modele de vision entraine sur VehiDE), devis (TXT et PDF).
+- Chaine **100 % locale et deterministe** : aucune cle API, aucun service cloud, cout d'environ 0 EUR par dossier, environ 20-75 ms par dossier sans photo reelle, environ 0.2-0.5 s avec une photo reelle (CPU).
+- **4 modalites** croisees : formulaire, police, images (modele de vision re-entraine sur GPU a partir de VehiDE, vue de prise declaree), devis (TXT et PDF).
 - **Arbitre aveugle** : il decide a partir de l'EvidenceStore seul. Chaque affirmation cite ses preuves, et **toute citation inventee est rejetee**.
 - **Revue humaine** des qu'une piece manque, qu'un controle n'a pas pu s'executer ou que des contradictions apparaissent. Un signal de fraude declenche une verification, **jamais une accusation**.
 - **Evaluation honnete** sur des dossiers jamais vus : protocole anti-fuite, code gele et horodate sur GitHub **avant** le test, resultats publies tels quels.
@@ -128,34 +128,58 @@ Deux decisions automatiques erronees ont ete trouvees sur test-v2 (un bug de sou
 
 ## 6. Modele de vision VehiDE (optionnel)
 
-Les photos reelles sont analysees par un modele entraine sur **VehiDE** (dataset recommande, Kaggle, Apache 2.0, non commite) : MobileNetV3-Large pre-entraine et fige, plus deux classifieurs lineaires (zone endommagee / saine ; 7 types de dommages). Une photo est analysee en 14 zones. Le modele tourne sur CPU, sans GPU.
+Les photos reelles sont analysees par un modele entraine sur **VehiDE** (dataset recommande, Kaggle, Apache 2.0, images non commitees). Une photo est decoupee en 14 zones ; chaque zone recoit une probabilite de dommage et un type (7 classes). L'inference tourne sur CPU.
+
+Deux modeles, choisis **sur le split tune uniquement** (critere fixe d'avance : au plus 15 % de fausses alertes, rappel maximal) :
+
+| Modele | Fichier | Entrainement |
+| --- | --- | --- |
+| **Par defaut** : EfficientNet-B0 re-entraine de bout en bout | `models/vehide_finetuned.pt` (8 Mo, fp16) | GPU Colab T4, 6 epoques : [notebooks/vehide_finetune_colab.ipynb](notebooks/vehide_finetune_colab.ipynb) |
+| Repli : MobileNetV3 fige + classifieurs lineaires | `models/vehide_head.npz` (44 Ko) | CPU, environ 15 min : `scripts/train_vehide.py` |
 
 ```powershell
 pip install -r requirements-vision.txt --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 # donnees : data/vehide/ (voir data/vehide/README.md)
-python scripts/train_vehide.py --images 11621    # entrainement sur le split train (environ 15 min CPU)
-python scripts/eval_vehide.py                    # passage unique sur la validation officielle
+python scripts/eval_vehide.py --model models/vehide_finetuned --tag finetuned   # validation officielle
+$env:VERICLAIM_VISION_MODEL = "models/vehide_head"   # utiliser le modele lineaire
+$env:VERICLAIM_VISION = "off"                        # desactiver la vision
 ```
 
-Le modele entraine (`models/vehide_head.npz`, 44 Ko) est fourni et se charge automatiquement si torch est installe. `VERICLAIM_VISION=off` le desactive.
+| Validation officielle VehiDE (2 322 photos, modele gele) | Lineaire (seuil 0.91) | **Re-entraine** |
+| --- | ---: | ---: |
+| Zone endommagee / saine : ROC-AUC | 0.920 | **0.981** |
+| Type de dommage : exactitude (reference 0.370) / macro-F1 | 0.671 / 0.673 | **0.842 / 0.836** |
+| Photo endommagee : rappel | 0.636 | **0.778** |
+| Photo : fausses alertes sur zones saines (cible 15 %) | 0.139 | 0.176 |
+| Latence CPU par photo | 96 ms | 415 ms |
 
-| Validation officielle VehiDE (2 322 photos, passage unique, modele gele) | Valeur |
-| --- | ---: |
-| Zone endommagee / saine : ROC-AUC | 0.920 |
-| Zone : precision / rappel / F1 | 0.863 / 0.830 / 0.846 |
-| Type de dommage (7 classes) : exactitude (reference : 0.370) / macro-F1 | 0.671 / 0.673 |
-| Photo endommagee : rappel | 0.901 |
-| Photo : faux positifs sur zones saines | 0.493 (point faible) |
-| Latence CPU par photo | 96 ms |
+Rapports : [results/vision/vehide_val_finetuned_report.md](results/vision/vehide_val_finetuned_report.md), [results/vision/vehide_val_v2_report.md](results/vision/vehide_val_v2_report.md). La validation a ete vue trois fois (une par modele gele), chaque passage etant journalise avant d'etre lance.
 
-Rapport complet : [results/vision/vehide_val_report.md](results/vision/vehide_val_report.md). Une photo ne donne pas le cote du vehicule : le controle "zone du devis / zone de la photo" reste non executable et le dossier part en **revue humaine**. Le modele enrichit la preuve (dommage, type, gravite) mais ne declenche jamais seul une acceptation automatique.
+**Vue declaree (capture guidee).** Une photo seule ne donne pas le cote du vehicule. L'assure peut indiquer l'angle de prise de vue dans le dossier :
+
+```json
+{"type": "photo", "path": "photo1.jpg", "view": "front_left"}
+```
+
+Si le modele voit un dommage, les zones de la vue (avant + gauche) sont comparees au devis. Une vue coherente permet l'acceptation automatique (confiance plafonnee a 0.75, marquee "non verifiee visuellement"). Une vue incompatible est une contradiction materielle, et le dossier part en **revue fraude**. Une vue declaree ne rattrape jamais une photo sans dommage visible. Sans vue, le controle de zone reste non executable, et le dossier part en revue humaine.
+
+**Dossiers avec vraies photos** (`scripts/generate_vehide_claims.py`, 100 dossiers de test scelles, passage unique par modele gele) :
+
+| vehide-test | Lineaire (phase 5) | **Re-entraine (phase 6)** |
+| --- | ---: | ---: |
+| Decision et route correctes | 46 % | **57 %** |
+| Fraude : precision / rappel | 100 % / 35 % | 100 % / **60 %** |
+| Decisions automatiques dangereuses | 1 | 4 |
+
+Les 4 erreurs dangereuses sont des photos sans dommage jugees endommagees (fausse alerte de la vision). Le detail est dans [docs/EVALUATION_LOG.md](docs/EVALUATION_LOG.md).
 
 ## 7. Limites connues
 
-- **Images** : les illustrations SVG du depot sont lues via leurs metadonnees textuelles. Les photos reelles sont analysees par le modele VehiDE, avec un taux eleve de faux positifs au niveau photo (49 % sur zones saines) et sans determination du cote du vehicule.
+- **Vision** : environ 18 % de fausses alertes au niveau photo sur la validation (cible de 15 % non tenue). Sur vraies photos, cela produit des acceptations automatiques a tort (4 sur 100 dossiers vehide-test). VehiDE ne contient aucune voiture intacte : le taux de fausses alertes est mesure sur des zones saines decoupees, ce qui reste une approximation. Le cote du vehicule repose sur la vue declaree par l'assure, et non sur l'image.
+- **Images SVG** : les illustrations du depot sont lues via leurs metadonnees textuelles.
 - **Extraction par regles** : elle generalise bien aux structures connues (montants, dates), moins aux zones decrites par des mots inconnus ("boot lid", "hayon"). Dans ce cas le systeme renvoie en revue humaine, ce qui est sur mais diminue l'automatisation.
 - **Fraude subtile** : un dossier parfaitement coherent, avec une police tres recente et un montant eleve, reste sous le seuil (score 0.42). Elle est detectee en revue humaine, pas en revue fraude.
-- **Donnees 100 % synthetiques** et **biais d'auteur** : la meme equipe a ecrit le generateur et le systeme. Les taux mesures ne sont pas des taux de production.
+- **Donnees synthetiques** et **biais d'auteur** : la meme equipe a ecrit les generateurs et le systeme ; meme les dossiers vehide sont des assemblages synthetiques de vraies photos. Les taux mesures ne sont pas des taux de production.
 - **Contrat** : 5 clauses en anglais. La recherche TF-IDF n'a pas ete evaluee sur un contrat long et reel.
 
 ## 8. Choix techniques
@@ -166,7 +190,7 @@ Rapport complet : [results/vision/vehide_val_report.md](results/vision/vehide_va
 | Recherche de clauses | TF-IDF (scikit-learn) | Local, reproductible, score explicable |
 | PDF | pypdf | Leger, sans service externe |
 | Images | Pillow + numpy | Controle qualite (resolution, luminosite, variance du laplacien) |
-| Vision | torchvision MobileNetV3 + regressions logistiques | Entrainable en 15 min sur CPU, poids legers (.npz, sans pickle) |
+| Vision | EfficientNet-B0 re-entraine (GPU Colab), repli MobileNetV3 + regressions logistiques | Meilleur rappel a fausses alertes egales sur tune ; inference CPU ; poids charges sans pickle (`weights_only=True`, .npz) |
 | Decision | Regles explicites | Chaque decision est justifiable clause par clause ; pas de LLM qui choisirait les controles (ARCHITECTURE.md) |
 | Demo | CLI + Streamlit | La CLI tourne partout, Streamlit sert la soutenance |
 
@@ -174,7 +198,7 @@ Rapport complet : [results/vision/vehide_val_report.md](results/vision/vehide_va
 
 - `data/synthetic-dataset/` et `data/sample-claim/` : donnees fournies par les organisateurs (synthetiques).
 - `data/eval/` : 240 dossiers synthetiques generes par [scripts/generate_eval_set.py](scripts/generate_eval_set.py) (graines 7, 2026, 4242). Les noms, montants et documents sont fictifs.
-- VehiDE (Kaggle, Apache 2.0, https://www.kaggle.com/datasets/hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection) : utilise pour entrainer et evaluer le modele de vision ; images et annotations **non commitees** (`data/vehide/` est ignore par Git). Seuls les poids du classifieur (44 Ko) sont fournis.
+- VehiDE (Kaggle, Apache 2.0, https://www.kaggle.com/datasets/hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection) : utilise pour entrainer et evaluer le modele de vision ; images et annotations **non commitees** (`data/vehide/` est ignore par Git). Seuls les poids des modeles sont fournis (`models/`, 8 Mo et 44 Ko). Les dossiers `data/vehide-claims/` sont generes localement et non commites.
 - Aucun secret, aucune cle API, aucune donnee personnelle n'est commite.
 
 ---
