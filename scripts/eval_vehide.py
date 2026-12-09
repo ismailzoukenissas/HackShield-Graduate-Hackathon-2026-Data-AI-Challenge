@@ -55,6 +55,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--images", type=int, default=0, help="0 = toutes les images de validation")
     ap.add_argument("--threads", type=int, default=8)
+    ap.add_argument("--model", default=str(MODEL), help="chemin du modele sans extension (.npz lineaire ou .pt re-entraine)")
     ap.add_argument("--tag", default="", help="suffixe des fichiers de sortie (ex. v2) pour ne pas ecraser un passage publie")
     args = ap.parse_args()
     suffix = f"_{args.tag}" if args.tag else ""
@@ -64,13 +65,18 @@ def main() -> None:
     if args.images:
         random.Random(0).shuffle(names)
         names = names[: args.images]
-    bb = Backbone(threads=args.threads)
-    model = VehideDamageModel(MODEL, backbone=bb)
+    mpath = Path(args.model)
+    if mpath.with_suffix(".pt").exists():
+        from vericlaim.vision_finetuned import FinetunedDamageModel
+
+        model = FinetunedDamageModel(mpath, threads=args.threads)
+    else:
+        model = VehideDamageModel(mpath, backbone=Backbone(threads=args.threads))
     th = model.threshold
     rng = random.Random(3)
     img_dir = VEHIDE / "validation" / "validation"
 
-    P, Y, N = [], [], []
+    P, T, Y, N = [], [], [], []
     img_scores, img_labels_true, img_labels_pred, clean_scores = [], [], [], []
     t0 = time.time()
     for k, name in enumerate(names, 1):
@@ -81,9 +87,10 @@ def main() -> None:
         regions = annos[name]["regions"]
         pos, labels, neg = training_crops(img, scale, regions, rng)
         if pos:
-            P.append(bb.embed(pos)); Y += labels
+            dp, tp_ = model.crop_probs(pos)
+            P.append(dp); T.append(tp_); Y += labels
         if neg:
-            N.append(bb.embed(neg))
+            N.append(model.crop_probs(neg)[0])
         a = model.analyse(img)
         img_scores.append(a["score"])
         img_labels_pred.append(set(a["labels"]) if a["damaged"] else set())
@@ -92,10 +99,10 @@ def main() -> None:
             clean_scores.append(model.analyse(neg[0])["score"])
         if k % 250 == 0:
             print(f"  {k}/{len(names)} ({time.time() - t0:.0f} s)", flush=True)
-    P, N, Y = np.concatenate(P), np.concatenate(N), np.array(Y)
+    s_p, s_n, Y = np.concatenate(P), np.concatenate(N), np.array(Y)
+    T = np.concatenate(T)
 
     # zones endommagees / saines
-    s_p, s_n = model.damage.proba_binary(P), model.damage.proba_binary(N)
     y = np.r_[np.ones(len(s_p)), np.zeros(len(s_n))]
     s = np.r_[s_p, s_n]
     pp, pr, pf = prf(int((s_p >= 0.5).sum()), int((s_n >= 0.5).sum()), int((s_p < 0.5).sum()))
@@ -103,7 +110,7 @@ def main() -> None:
              "precision@0.5": pp, "recall@0.5": pr, "f1@0.5": pf}
 
     # type de dommage
-    yp = model.dtype.proba_multi(P).argmax(axis=1)
+    yp = T.argmax(axis=1)
     f1_cls = f1_score(Y, yp, average=None, labels=range(len(CLASSES_VI)))
     typ = {"n": len(Y), "accuracy": round(float((yp == Y).mean()), 4),
            "macro_f1": round(float(f1_score(Y, yp, average="macro")), 4),
@@ -143,7 +150,8 @@ def main() -> None:
 
     metrics = {
         "split": "VehiDE validation officielle (0Val_via_annos.json)", "images": len(img_scores),
-        "model_files_sha256": {"npz": sha(MODEL.with_suffix(".npz")), "json": sha(MODEL.with_suffix(".json"))},
+        "model_files_sha256": {ext.strip("."): sha(mpath.with_suffix(ext)) for ext in (".npz", ".pt", ".json")
+                               if mpath.with_suffix(ext).exists()},
         "model_meta": {k: v for k, v in model.meta.items() if k != "selection_table_tune"},
         "aggregation": model.aggregation, "patch_damage": patch, "damage_type": typ, "photo_level": image,
         "photo_multilabel_types": multilabel,
@@ -155,7 +163,7 @@ def main() -> None:
 
     L = ["# Modele de vision VehiDE - evaluation sur la validation officielle", "",
          f"{len(img_scores)} photos de validation VehiDE, jamais utilisees pour l'apprentissage ni le reglage. "
-         f"Modele gele (SHA-256 npz `{metrics['model_files_sha256']['npz'][:16]}...`).", "",
+         f"Modele gele (SHA-256 `{next(iter(metrics['model_files_sha256'].values()))[:16]}...`).", "",
          "## Zones endommagees / saines (decoupes)", "",
          f"ROC-AUC **{patch['roc_auc']}** ; au seuil 0.5 : precision {pp}, rappel {pr}, F1 {pf} "
          f"({patch['n_damaged']} zones endommagees, {patch['n_clean']} zones saines).", "",

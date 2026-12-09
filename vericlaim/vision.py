@@ -52,13 +52,19 @@ def get_damage_model() -> DamageModel | None:
         LOAD_ERROR = "desactive (VERICLAIM_VISION=off)"
         return None
     path = Path(os.getenv("VERICLAIM_VISION_MODEL") or DEFAULT_MODEL)
-    if not path.with_suffix(".npz").exists():
+    finetuned = path.with_suffix(".pt").exists()          # reseau re-entraine (Colab, GPU)
+    if not finetuned and not path.with_suffix(".npz").exists():
         LOAD_ERROR = f"modele absent ({path.with_suffix('.npz').name})"
         return None
     try:
-        from .vision_vehide import load_model
+        if finetuned:
+            from .vision_finetuned import FinetunedDamageModel
 
-        _MODEL = load_model(path)
+            _MODEL = FinetunedDamageModel(path)
+        else:
+            from .vision_vehide import load_model
+
+            _MODEL = load_model(path)
     except Exception as exc:  # torch absent, fichier corrompu...
         LOAD_ERROR = f"{exc.__class__.__name__}: {exc}"
         _MODEL = None

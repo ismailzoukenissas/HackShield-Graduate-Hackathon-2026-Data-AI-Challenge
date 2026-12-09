@@ -221,6 +221,11 @@ class VehideDamageModel:
         self.aggregation = self.meta.get("aggregation", "max")  # v1 : "max"
         self.backbone = backbone or Backbone()
 
+    def crop_probs(self, crops: list[Image.Image]) -> tuple[np.ndarray, np.ndarray]:
+        """Probabilite de dommage et distribution des types pour une liste de decoupes."""
+        feats = self.backbone.embed(crops)
+        return self.damage.proba_binary(feats), self.dtype.proba_multi(feats)
+
     def analyse(self, img: Image.Image) -> dict:
         boxes = grid_boxes(*img.size)
         feats = self.backbone.embed([img.crop(b) for b in boxes])

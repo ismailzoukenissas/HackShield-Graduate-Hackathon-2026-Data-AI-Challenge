@@ -99,3 +99,20 @@ def test_real_vehide_model_if_available():
         assert pred.model_name == "vehide-mobilenetv3-linear"
         assert 0.5 <= pred.confidence <= 1.0
         assert pred.zones == []
+
+
+def test_finetuned_model_loader(tmp_path):
+    """Le format produit par le notebook Colab (poids .pt + .json) se charge et predit sur CPU."""
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torchvision")
+    import json
+
+    from vericlaim.vision_finetuned import FinetunedDamageModel, build_network
+
+    net = build_network("efficientnet_b0")
+    torch.save({k: v.half() for k, v in net.state_dict().items()}, tmp_path / "m.pt")
+    (tmp_path / "m.json").write_text(json.dumps({"arch": "efficientnet_b0", "image_threshold": 0.9,
+                                                 "aggregation": "overlap"}))
+    _photo(tmp_path / "p.jpg")
+    pred = FinetunedDamageModel(tmp_path / "m").predict(str(tmp_path / "p.jpg"))
+    assert pred.model_name == "vehide-finetuned" and 0.5 <= pred.confidence <= 1.0 and pred.zones == []
