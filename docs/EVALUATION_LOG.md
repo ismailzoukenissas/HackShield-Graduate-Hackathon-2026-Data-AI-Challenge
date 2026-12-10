@@ -344,3 +344,25 @@ Gel :
 - empreinte du code (`vericlaim/`, hors evaluation.py) : `14c0f4b641e41364623fbbd3aaf2fac9fddb919e6bba04f21cc22b7ff83150dc`
 - `models/vision_auto_gate.json` : `9a39ed05ab306d0acf5f7cad35931f56b74e1387c2ad9f70cd8fcbd4dc0fdb8a` ; poids inchanges (`baad559f...`)
 - passage prevu, une seule fois, apres commit et push : `vehide-test2` (sceau `fbecee35...`).
+
+## Passage unique VEHIDE-TEST2 (phase 7, code gele `14c0f4b6...`, commit `3c74290` pousse avant le passage)
+
+Sceau verifie avant le passage (`fbecee35...`). Rapport : [results/eval/vehide-test2/report.md](../results/eval/vehide-test2/report.md).
+
+| Mesure | vehide-test, phase 6 (sans garde-fou) | **vehide-test2, phase 7 (garde-fou)** |
+| --- | ---: | ---: |
+| Decision + route correctes | 57 % | **58 %** [48.2 ; 67.2] |
+| Decision correcte | 79 % | 87 % |
+| **Acceptations automatiques a tort** | 4 | **0** |
+| Precision des decisions automatiques | 87.9 % (29/33) | **100 %** (29/29, Wilson [88.3 ; 100]) |
+| Taux de revue humaine (attendu 40 %) | 67 % | 71 % |
+| Fraude : precision / rappel | 100 % / 60 % | 100 % / 60 % |
+| Photo sans dommage renvoyee a un humain (n=20) | 80 % | **100 %** |
+| Vue coherente, acceptation attendue (n=40) | 72.5 % | 72.5 % |
+| Latence p95 par dossier | 209 ms | 737 ms |
+
+Lecture :
+- le garde-fou a arrete 10 dossiers : **3 photos saines jugees endommagees** (CLM-VH2-053, 057, 060), qui auraient ete acceptees a tort, et 7 vrais sinistres renvoyes a un humain par prudence ;
+- **aucune acceptation automatique a tort** sur 100 dossiers neufs ;
+- les deux jeux sont differents (photos disjointes) : la comparaison avec la phase 6 est indicative, pas un test apparie ;
+- la latence p95 plus elevee vient de la machine au moment du passage (meme modele, meme nombre de zones) ; elle n'a pas ete optimisee.
