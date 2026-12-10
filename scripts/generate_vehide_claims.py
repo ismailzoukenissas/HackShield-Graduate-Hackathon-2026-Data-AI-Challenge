@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -42,7 +43,7 @@ from vericlaim.vision_vehide import damage_mask, load_resized  # noqa: E402
 
 VEHIDE = ROOT / "data" / "vehide"
 OUT = ROOT / "data" / "vehide-claims"
-SPLITS = {"dev": (11, 40), "test": (2027, 100)}
+SPLITS = {"dev": (11, 40), "test": (2027, 100), "test2": (3141, 100)}  # test2 : phase 7, photos de test exclues
 MIX = {"covered_view": 0.4, "covered_no_view": 0.2, "fraud_zone_mismatch": 0.2, "photo_no_damage": 0.2}
 
 # vue declaree -> libelle de zone du devis compatible
@@ -80,7 +81,15 @@ def photo_pool(split: str) -> tuple[list[str], dict, Path]:
         names = names[:11621][int(0.85 * 11621):]          # partie "tune" de la coupe du modele
         return names, annos, VEHIDE / "image" / "image"
     annos = json.loads((VEHIDE / "0Val_via_annos.json").read_text("utf-8"))
-    return sorted(annos), annos, VEHIDE / "validation" / "validation"
+    names = sorted(annos)
+    if split == "test2":
+        # nouveau jeu scelle (phase 7) : aucune photo deja utilisee par data/vehide-claims/test
+        used = set()
+        for c in json.loads((OUT / "test" / "claims.json").read_text("utf-8")):
+            src = json.dumps(c, ensure_ascii=False)
+            used |= {n for n in re.findall(r"VehiDE validation : ([^\"]+)", src)}
+        names = [n for n in names if n not in used]
+    return names, annos, VEHIDE / "validation" / "validation"
 
 
 def clean_crop(img, scale, regions, rng):
@@ -104,7 +113,7 @@ def build(split: str) -> None:
     rng.shuffle(names)
     out = OUT / split
     out.mkdir(parents=True, exist_ok=True)
-    tag = "VHD" if split == "dev" else "VHT"
+    tag = {"dev": "VHD", "test": "VHT", "test2": "VH2"}[split]
 
     scenarios = [s for s, f in MIX.items() for _ in range(round(f * n))]
     rng.shuffle(scenarios)

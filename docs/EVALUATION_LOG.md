@@ -307,3 +307,20 @@ Rapport : [results/vision/vehide_val_finetuned_report.md](../results/vision/vehi
 | Latence CPU par photo | 154 ms | 415 ms | - |
 
 Le rappel et les metriques par zone et par type generalisent (ecart < 0.01 avec tune). Les fausses alertes depassent la cible de 15 % fixee sur tune (0.176) : **le critere n'est pas tenu sur la validation**, ce qui est coherent avec les 4 cas dangereux de vehide-test. Le seuil n'est pas modifie apres coup ; un recalage du seuil sur un tune plus grand est une amelioration future.
+
+## Phase 7 - plan, ecrit et pousse AVANT toute mesure (10 decembre 2026)
+
+Motif : les 4 acceptations automatiques a tort de vehide-test (phase 6). Ce sont des photos saines jugees endommagees, avec une vue declaree coherente.
+
+Changement prevu (garde-fou, pas de re-entrainement) :
+- le seuil de detection (0.525) continue de decrire la photo (dommage oui / non, type, gravite) ;
+- un **second seuil, plus strict**, est exige pour qu'une photo fonde une **acceptation automatique**. En dessous, le dossier part en revue humaine. La detection des contradictions (revue fraude) n'est pas modifiee.
+
+Critere fixe d'avance : **au plus 5 % de fausses alertes sur les pseudo-photos saines du split tune**, seuil le plus bas qui le respecte (`scripts/select_auto_gate.py`, sortie `models/vision_auto_gate.json`). La validation officielle VehiDE et les dossiers vehide-test ne sont pas utilises pour ce choix.
+
+Mesure prevue :
+- **nouveau jeu scelle `vehide-test2`** : 100 dossiers, graine 3141, photos de la validation officielle VehiDE, **aucune photo commune avec vehide-test** (verifie : 0). Genere avant toute execution du pipeline dessus. Sceau SHA-256 (chemins + contenus de tous les fichiers) : `fbecee35ff1beb7ab4547b022e97472d32535013cbaba496d6d5aa00466e1d90` ;
+- passage unique apres gel et push du code ;
+- vehide-dev sert de diagnostic seulement (ses photos viennent de tune, ou le seuil est choisi).
+
+Point non traite volontairement : la sur-revue humaine de test-v2 vient de mots de zone absents de dev ("hayon", "boot lid"). Les ajouter apres avoir vu test-v2 serait un reglage sur le test ; ce point reste une limite declaree.
