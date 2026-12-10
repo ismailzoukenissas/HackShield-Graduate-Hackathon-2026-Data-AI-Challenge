@@ -365,4 +365,4 @@ Lecture :
 - le garde-fou a arrete 10 dossiers : **3 photos saines jugees endommagees** (CLM-VH2-053, 057, 060), qui auraient ete acceptees a tort, et 7 vrais sinistres renvoyes a un humain par prudence ;
 - **aucune acceptation automatique a tort** sur 100 dossiers neufs ;
 - les deux jeux sont differents (photos disjointes) : la comparaison avec la phase 6 est indicative, pas un test apparie ;
-- la latence p95 plus elevee vient de la machine au moment du passage (meme modele, meme nombre de zones) ; elle n'a pas ete optimisee.
+- la latence p95 plus elevee n'est pas expliquee par le calcul (meme modele, memes 14 zones ; le garde-fou ne fait qu'une comparaison) : probablement la charge de la machine, le dev synthetique etant passe de 254 a 397 ms le meme jour sans changement de calcul. Non optimise.

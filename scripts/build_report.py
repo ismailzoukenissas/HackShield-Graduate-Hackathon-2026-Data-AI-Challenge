@@ -277,6 +277,8 @@ def build():
     visf = load(RES / "vision" / "vehide_val_finetuned_metrics.json")
     vt5 = load(RES / "eval" / "vehide-test-phase5" / "metrics.json")
     vt6 = load(RES / "eval" / "vehide-test" / "metrics.json")
+    vt7 = load(RES / "eval" / "vehide-test2" / "metrics.json")
+    gate = load(ROOT / "models" / "vision_auto_gate.json")
     syn = {c: load(RES / "synthetic" / f"CLM-SYN-00{c}.json") for c in "1234"}
     syn = {c: d.get("decision", d) if isinstance(d.get("decision"), dict) else d for c, d in syn.items()}
     test_report = (RES / "test-report.txt").read_text(encoding="utf-8", errors="replace").strip().splitlines()
@@ -331,7 +333,10 @@ def build():
         f"{visf['patch_damage']['roc_auc']:.2f} et une exactitude de type de {visf['damage_type']['accuracy']:.2f} sur la "
         f"validation officielle. Avec la vue de prise declaree par l'assure, il permet de traiter de vrais dossiers photo "
         f"({pct(vt6['decision']['joint_accuracy'], 0)} de decision + route correctes sur 100 dossiers scelles, "
-        f"{vt6['decision']['unsafe_automatic_count']} acceptations automatiques a tort, publiees)."))
+        f"{vt6['decision']['unsafe_automatic_count']} acceptations automatiques a tort, publiees). Un garde-fou choisi sur tune "
+        f"ramene ce nombre a <b>{vt7['decision']['unsafe_automatic_count']}</b> sur 100 nouveaux dossiers scelles "
+        f"({pct(vt7['decision']['joint_accuracy'], 0)} de decision + route correctes, precision des decisions automatiques "
+        f"{pct(vt7['decision']['automatic_precision'], 0)})."))
     s.append(PageBreak())
 
     # ---------------- 1. Description
@@ -637,6 +642,31 @@ def build():
         "dossiers et de fraudes. En contrepartie, il cause <b>4 acceptations automatiques a tort</b> (CLM-VHT-008, 020, 089, 093) : "
         "des photos sans dommage jugees endommagees avec une vue coherente, soit 4/20 contre environ 15 % prevus sur tune "
         "(Wilson [8 ; 42] %). Ces chiffres sont publies tels quels. Le jeu vehide-test etait passe une premiere fois en phase 5.", SMALL))
+
+    # ---------------- 7.6 Phase 7
+    s.append(P("7.6 Garde-fou : seuil strict pour l'acceptation automatique (phase 7)", H2))
+    ga = gate["at_auto_threshold"]; gd = gate["detection_threshold"]
+    s.append(P(
+        f"Les 4 erreurs de la phase 6 ont motive un second seuil, plus strict. Le seuil de detection ({gd['threshold']}) decrit "
+        f"toujours la photo ; une photo ne fonde une <b>acceptation automatique</b> que si son score atteint "
+        f"<b>{gate['auto_threshold']}</b>, choisi sur tune avec un critere ecrit et pousse avant la mesure (au plus 5 % de "
+        f"fausses alertes : {ga['fpr_clean']:.3f} sur tune, contre {gd['fpr_clean']:.3f} au seuil de detection). En dessous, "
+        "la decision est proposee a un humain ; la revue fraude n'est pas modifiee. Mesure sur un <b>nouveau jeu scelle</b> "
+        "(vehide-test2 : 100 dossiers, aucune photo commune avec vehide-test), code gele et pousse avant le passage unique."))
+    def sc7(k): return vt7["per_scenario"][k]["route_ok"] / vt7["per_scenario"][k]["n"]
+    s.append(table([
+        ["Mesure (100 dossiers)", "vehide-test, phase 6", "<b>vehide-test2, phase 7</b>"],
+        ["Acceptations automatiques a tort", str(vt6["decision"]["unsafe_automatic_count"]), f"<b>{vt7['decision']['unsafe_automatic_count']}</b>"],
+        ["Precision des decisions automatiques", pct(vt6["decision"]["automatic_precision"]), f"<b>{pct(vt7['decision']['automatic_precision'])}</b> (Wilson [88.3 ; 100])"],
+        ["Decision + route correctes", pct(vt6["decision"]["joint_accuracy"], 0), pct(vt7["decision"]["joint_accuracy"], 0)],
+        ["Photo sans dommage renvoyee a un humain", pct(sc(vt6, "photo_no_damage"), 0), pct(sc7("photo_no_damage"), 0)],
+        ["Fraude : precision / rappel", f"{pct(vt6['fraud']['precision'], 0)} / {pct(vt6['fraud']['recall'], 0)}",
+         f"{pct(vt7['fraud']['precision'], 0)} / {pct(vt7['fraud']['recall'], 0)}"],
+        ["Taux de revue humaine (attendu 40 %)", pct(vt6["decision"]["human_review_rate_pred"], 0), pct(vt7["decision"]["human_review_rate_pred"], 0)],
+    ], [7.6, 4.0, 5.4]))
+    s.append(P(
+        "Le garde-fou a arrete 10 dossiers : 3 photos saines jugees endommagees, qui auraient ete acceptees a tort, et 7 vrais "
+        "sinistres renvoyes a un humain par prudence. Les deux jeux sont differents : la comparaison est indicative, pas un test apparie.", SMALL))
     s.append(PageBreak())
 
     # ---------------- 8. Exemples
@@ -671,8 +701,9 @@ def build():
         "(deja vus), 0 decision automatique erronee apres correction.",
         f"<b>Vision</b> : {pct(pl['false_positive_rate_clean'], 0)} des pseudo-photos saines sont jugees endommagees par le premier "
         f"modele, {pct(visf['photo_level']['false_positive_rate_clean'], 0)} par le modele re-entraine. Avec une vue declaree "
-        f"coherente, une telle fausse alerte peut conduire a une acceptation automatique a tort : "
-        f"{vt6['decision']['unsafe_automatic_count']} cas sur 100 dossiers vehide-test (section 7.5).",
+        f"coherente, une telle fausse alerte pouvait conduire a une acceptation automatique a tort : "
+        f"{vt6['decision']['unsafe_automatic_count']} cas sur 100 dossiers vehide-test (section 7.5), "
+        f"{vt7['decision']['unsafe_automatic_count']} apres le garde-fou sur 100 dossiers neufs (section 7.6).",
         f"<b>Sur-revue</b> : {d2['safe_deferral_count']} dossiers qui auraient pu etre acceptes automatiquement sont envoyes "
         "a un humain. C'est le cout de la prudence.",
     ])
@@ -719,7 +750,9 @@ def build():
         "Le taux de revue humaine (59 %) depasse l'attendu (47 %) : le systeme renvoie a un humain des qu'un "
         "controle essentiel ne peut pas s'executer. C'est un choix delibere (correction de securite apres test v1, "
         "ou deux fraudes avaient ete acceptees automatiquement faute de zone extraite). Les principales sources de "
-        "sur-revue sont identifiees (lexique de zones, photos dessinees) et font partie des ameliorations prevues."))
+        "sur-revue sont identifiees (lexique de zones, photos dessinees). Les mots de zone rencontres sur test-v2 (\"hayon\", "
+        "\"boot lid\") n'ont volontairement pas ete ajoutes apres coup : ce serait un reglage sur le test. Le guide d'evaluation "
+        "le demande : 100 % des cas ambigus doivent pouvoir etre envoyes en revue humaine."))
 
     # ---------------- 11. Temps, cout, limites
     s.append(P("11. Temps de traitement, cout et limites", H1))
@@ -740,7 +773,7 @@ def build():
         "Echantillons petits (96 dossiers) : intervalles de confiance larges (decision + route [68 ; 84] %).",
         "Extraction par regles : une formulation de zone jamais vue fait echouer l'extraction (sans danger : revue humaine).",
         f"Vision : {pct(visf['photo_level']['false_positive_rate_clean'], 0)} de fausses alertes au niveau photo (cible de 15 % non tenue sur la validation), "
-        "d'ou des acceptations automatiques a tort sur vraies photos (4/100) ; le cote du vehicule repose sur la vue declaree par l'assure, non verifiee "
+        "d'ou 4 acceptations a tort sur 100 vraies photos sans garde-fou ; avec le seuil strict, 0 sur 100 mais 71 % de revue humaine ; le cote du vehicule repose sur la vue declaree par l'assure, non verifiee "
         "par l'image ; VehiDE ne contient aucune voiture intacte, les fausses alertes sont mesurees sur des zones saines decoupees.",
         "Les dossiers vehide sont des assemblages synthetiques de vraies photos : ils testent la vision en conditions reelles, pas la variete des vrais dossiers.",
         "Fraude subtile (un seul petit signal) non detectee au seuil 0.5.",
@@ -768,7 +801,7 @@ def build():
     ])
     s.append(P("Ameliorations prevues", H2))
     s += bullets([
-        "<i>Realise depuis la premiere version :</i> vue declaree (capture guidee), seuil choisi par taux de fausses alertes, reseau re-entraine sur GPU, evaluation sur dossiers a vraies photos (section 7.5).",
+        "<i>Realise depuis la premiere version :</i> vue declaree (capture guidee), seuil choisi par taux de fausses alertes, reseau re-entraine sur GPU, evaluation sur dossiers a vraies photos, garde-fou d'acceptation automatique (sections 7.5 et 7.6).",
         "Vision : reduire les fausses alertes (vraies photos de voitures intactes comme negatifs, seuil recale sur un tune plus grand) ; verifier la vue declaree par un classifieur d'angle de prise de vue.",
         "Exiger au moins deux photos concordantes avant une acceptation automatique sur vraies photos.",
         "Seuil de fraude choisi sur dev (0.3 semble meilleur) puis verifie sur un nouveau jeu scelle.",
@@ -795,7 +828,7 @@ def build():
         "Historique verifiable (git log) : 09e45f1 test v1 gele ; fb1fc87 correction de securite ; f76f021 test-v2 scelle ; "
         "8ca3c53 code gele pour test-v2 ; f53e1d2 resultats test-v2 ; d95bec3 correctif mot entier ; dc76fa5 modele vision gele ; "
         "04e8584 resultats vision ; 8e45cf5 gel phase 5 ; 9020539 resultats phase 5 ; 0d41edc et 37365a6 gel phase 6 (modele re-entraine) ; "
-        "86516ca resultats phase 6. Journal complet : docs/EVALUATION_LOG.md.", SMALL))
+        "86516ca resultats phase 6 ; 25d534a plan phase 7 ; 3c74290 gel phase 7 ; f2cabbb resultats phase 7. Journal complet : docs/EVALUATION_LOG.md.", SMALL))
 
     out = OUT_DIR / f"VeriClaim_Rapport_{team['team_name']}.pdf"
     doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm,

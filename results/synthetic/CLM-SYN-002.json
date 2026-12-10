@@ -230,25 +230,25 @@
     {
       "step": "intake",
       "status": "ok",
-      "duration_ms": 1.17,
+      "duration_ms": 1.77,
       "detail": "1 piece(s), 0 probleme(s)"
     },
     {
       "step": "form_agent",
       "status": "ok",
-      "duration_ms": 0.82,
+      "duration_ms": 0.46,
       "detail": ""
     },
     {
       "step": "policy_agent",
       "status": "ok",
-      "duration_ms": 0.26,
+      "duration_ms": 0.14,
       "detail": ""
     },
     {
       "step": "image_agent",
       "status": "ok",
-      "duration_ms": 1.41,
+      "duration_ms": 2.39,
       "detail": ""
     },
     {
@@ -260,13 +260,13 @@
     {
       "step": "consistency_audit",
       "status": "ok",
-      "duration_ms": 0.09,
+      "duration_ms": 0.15,
       "detail": ""
     },
     {
       "step": "fraud_aggregator",
       "status": "ok",
-      "duration_ms": 0.03,
+      "duration_ms": 0.04,
       "detail": ""
     },
     {
@@ -278,21 +278,21 @@
     {
       "step": "contract_retrieval",
       "status": "ok",
-      "duration_ms": 5.09,
+      "duration_ms": 7.38,
       "detail": ""
     },
     {
       "step": "arbiter",
       "status": "ok",
-      "duration_ms": 0.09,
+      "duration_ms": 0.12,
       "detail": ""
     },
     {
       "step": "citation_validation",
       "status": "ok",
-      "duration_ms": 0.02,
+      "duration_ms": 0.03,
       "detail": ""
     }
   ],
-  "total_ms": 10.39
+  "total_ms": 13.82
 }

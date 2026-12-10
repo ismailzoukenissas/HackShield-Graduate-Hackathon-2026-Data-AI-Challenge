@@ -38,7 +38,7 @@ python -m vericlaim dataset
 python -m vericlaim run data/sample-claim/claim.json -v
 python -m vericlaim run data/synthetic-dataset/claims.json --claim-id CLM-SYN-003
 
-# tests automatises (109 tests)
+# tests automatises (112 tests)
 python -m pytest -q
 
 # evaluation chiffree
@@ -161,23 +161,25 @@ Rapports : [results/vision/vehide_val_finetuned_report.md](results/vision/vehide
 {"type": "photo", "path": "photo1.jpg", "view": "front_left"}
 ```
 
-Si le modele voit un dommage, les zones de la vue (avant + gauche) sont comparees au devis. Une vue coherente permet l'acceptation automatique (confiance plafonnee a 0.75, marquee "non verifiee visuellement"). Une vue incompatible est une contradiction materielle, et le dossier part en **revue fraude**. Une vue declaree ne rattrape jamais une photo sans dommage visible. Sans vue, le controle de zone reste non executable, et le dossier part en revue humaine.
+Si le modele voit un dommage, les zones de la vue (avant + gauche) sont comparees au devis. Une vue coherente permet l'acceptation automatique (confiance plafonnee a 0.75, marquee "non verifiee visuellement"). Une vue incompatible est une contradiction materielle, et le dossier part en **revue fraude**. Une vue declaree ne rattrape jamais une photo sans dommage visible. **Garde-fou (phase 7)** : une photo ne fonde une acceptation automatique que si son score atteint un seuil strict (0.871, choisi sur tune pour au plus 5 % de fausses alertes, `models/vision_auto_gate.json`) ; en dessous, la decision est proposee a un humain. Sans vue, le controle de zone reste non executable, et le dossier part en revue humaine.
 
-**Dossiers avec vraies photos** (`scripts/generate_vehide_claims.py`, 100 dossiers de test scelles, passage unique par modele gele) :
+**Dossiers avec vraies photos** (`scripts/generate_vehide_claims.py`, 100 dossiers scelles par jeu, passage unique par code gele) :
 
-| vehide-test | Lineaire (phase 5) | **Re-entraine (phase 6)** |
-| --- | ---: | ---: |
-| Decision et route correctes | 46 % | **57 %** |
-| Fraude : precision / rappel | 100 % / 35 % | 100 % / **60 %** |
-| Decisions automatiques dangereuses | 1 | 4 |
+| Jeu (100 dossiers) | vehide-test, lineaire (phase 5) | vehide-test, re-entraine (phase 6) | **vehide-test2, + garde-fou (phase 7)** |
+| --- | ---: | ---: | ---: |
+| Decision et route correctes | 46 % | 57 % | **58 %** |
+| Fraude : precision / rappel | 100 % / 35 % | 100 % / 60 % | 100 % / 60 % |
+| Acceptations automatiques a tort | 1 | 4 | **0** |
+| Precision des decisions automatiques | 95.2 % | 87.9 % | **100 %** (29/29) |
+| Taux de revue humaine (attendu 40 %) | 79 % | 67 % | 71 % |
 
-Les 4 erreurs dangereuses sont des photos sans dommage jugees endommagees (fausse alerte de la vision). Le detail est dans [docs/EVALUATION_LOG.md](docs/EVALUATION_LOG.md).
+Les 4 erreurs de la phase 6 etaient des photos saines jugees endommagees. Le garde-fou de la phase 7, choisi sur tune avant toute mesure, a ete evalue sur un **nouveau jeu scelle** (vehide-test2, aucune photo commune avec vehide-test) : il a arrete 3 photos saines qui auraient ete acceptees a tort, au prix de 7 vrais sinistres renvoyes a un humain. Les jeux etant differents, la comparaison est indicative. Detail : [docs/EVALUATION_LOG.md](docs/EVALUATION_LOG.md).
 
 ## 7. Limites connues
 
-- **Vision** : environ 18 % de fausses alertes au niveau photo sur la validation (cible de 15 % non tenue). Sur vraies photos, cela produit des acceptations automatiques a tort (4 sur 100 dossiers vehide-test). VehiDE ne contient aucune voiture intacte : le taux de fausses alertes est mesure sur des zones saines decoupees, ce qui reste une approximation. Le cote du vehicule repose sur la vue declaree par l'assure, et non sur l'image.
+- **Vision** : environ 18 % de fausses alertes au niveau photo sur la validation (cible de 15 % non tenue). Sans garde-fou, cela produisait des acceptations automatiques a tort (4 sur 100 dossiers vehide-test) ; avec le seuil strict de la phase 7, 0 sur 100 dossiers neufs, mais 71 % de revue humaine. VehiDE ne contient aucune voiture intacte : le taux de fausses alertes est mesure sur des zones saines decoupees, ce qui reste une approximation. Le cote du vehicule repose sur la vue declaree par l'assure, et non sur l'image.
 - **Images SVG** : les illustrations du depot sont lues via leurs metadonnees textuelles.
-- **Extraction par regles** : elle generalise bien aux structures connues (montants, dates), moins aux zones decrites par des mots inconnus ("boot lid", "hayon"). Dans ce cas le systeme renvoie en revue humaine, ce qui est sur mais diminue l'automatisation.
+- **Extraction par regles** : elle generalise bien aux structures connues (montants, dates), moins aux zones decrites par des mots inconnus ("boot lid", "hayon"). Dans ce cas le systeme renvoie en revue humaine, ce qui est sur mais diminue l'automatisation. C'est la principale cause du taux de revue humaine de test-v2 (59 % contre 47 % attendu). Ces mots n'ont volontairement pas ete ajoutes apres le test : ce serait un reglage sur le test.
 - **Fraude subtile** : un dossier parfaitement coherent, avec une police tres recente et un montant eleve, reste sous le seuil (score 0.42). Elle est detectee en revue humaine, pas en revue fraude.
 - **Donnees synthetiques** et **biais d'auteur** : la meme equipe a ecrit les generateurs et le systeme ; meme les dossiers vehide sont des assemblages synthetiques de vraies photos. Les taux mesures ne sont pas des taux de production.
 - **Contrat** : 5 clauses en anglais. La recherche TF-IDF n'a pas ete evaluee sur un contrat long et reel.
