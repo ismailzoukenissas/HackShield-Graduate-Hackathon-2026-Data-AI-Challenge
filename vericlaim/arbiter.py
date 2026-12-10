@@ -211,6 +211,14 @@ def decide(store: EvidenceStore, clauses: dict[str, RetrievedClause],
                  "declare ne peut pas etre confirmee automatiquement.",
             citations=clause("coverage") + _ids(estimate)))
         explanation += " Controle(s) non executable(s) : validation humaine requise."
+    weak_imgs = [e for e in damage_imgs if e.attributes.get("auto_eligible") is False]
+    if route == "automatic" and weak_imgs and len(weak_imgs) == len(damage_imgs):
+        # garde-fou vision (phase 7) : le dommage n'est pas assez certain pour accepter sans humain
+        route = "human_review"
+        reasons.append(Reason(text="Le dommage visible n'atteint pas le niveau de certitude exige pour une "
+                                   "acceptation automatique : validation humaine requise.",
+                              citations=clause("evidence_requirement") + [e.evidence_id for e in weak_imgs]))
+        explanation += " Certitude visuelle insuffisante : validation humaine requise."
     if route == "automatic" and (store.consistency.status == "ambiguous" or conf < MIN_AUTO_CONFIDENCE
                                  or fraud.risk_level == "medium"):
         route = "human_review"

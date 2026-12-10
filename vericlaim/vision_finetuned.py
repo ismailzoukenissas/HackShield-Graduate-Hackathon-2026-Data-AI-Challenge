@@ -118,4 +118,5 @@ class FinetunedDamageModel:
             severity = "minor"
         conf = 0.5 + 0.5 * abs(a["score"] - self.threshold) / max(self.threshold, 1 - self.threshold)
         return DamagePrediction(damaged=a["damaged"], severity=severity, zones=[], labels=a["labels"],
-                                confidence=round(min(1.0, conf), 3), model_name=MODEL_NAME)
+                                confidence=round(min(1.0, conf), 3), model_name=MODEL_NAME,
+                                score=round(float(a["score"]), 4))

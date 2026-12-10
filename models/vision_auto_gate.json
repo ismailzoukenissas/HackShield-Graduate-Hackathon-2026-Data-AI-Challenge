@@ -1,0 +1,20 @@
+{
+ "purpose": "seuil minimal du score photo pour qu'une photo fonde une acceptation automatique",
+ "criterion_fixed_in_advance": "fpr_clean <= 0.05 sur tune, seuil le plus bas",
+ "model_pt_sha256": "baad559f55403a4f5c5f7195b5b22f994c8668c0d00a0673fbadc5554ee168e9",
+ "data": "VehiDE train, partie tune (graine 0, 85/15), pseudo-photos saines random.Random(2)",
+ "n_damaged": 1740,
+ "n_clean": 1242,
+ "detection_threshold": {
+  "threshold": 0.525,
+  "recall": 0.7764,
+  "fpr_clean": 0.149
+ },
+ "auto_threshold": 0.871,
+ "at_auto_threshold": {
+  "threshold": 0.871,
+  "recall": 0.5741,
+  "fpr_clean": 0.0491
+ },
+ "elapsed_s": 776.9
+}

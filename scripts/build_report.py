@@ -324,7 +324,7 @@ def build():
         f"revue humaine</i> dont chaque phrase cite des preuves et des clauses verifiees. Les 4 cas officiels "
         f"sont conformes. Sur 96 dossiers jamais vus (split <b>test-v2</b>, code gele et publie avant le passage), "
         f"l'exactitude conjointe decision + route est de <b>{pct(d2['joint_accuracy'])}</b>, la precision des "
-        f"decisions automatiques de <b>{pct(d2['automatic_precision'])}</b>, la precision de la detection de fraude "
+        f"decisions automatiques de <b>{pct(d2['automatic_precision'])}</b>, la precision des signalements pour verification de fraude "
         f"de <b>{pct(f2['precision'])}</b> (rappel {pct(f2['recall'])}), avec <b>100 %</b> de citations valides, "
         f"une latence p95 de {o2['latency_ms_p95']:.0f} ms et un cout quasi nul (aucun appel a un LLM payant). "
         f"Un modele de vision re-entraine sur GPU a partir de VehiDE atteint une AUC de "
@@ -678,7 +678,7 @@ def build():
     ])
 
     # ---------------- 9. Fraude
-    s.append(P("9. Performance de la detection de fraude", H1))
+    s.append(P("9. Fraude : signalement des dossiers a verifier", H1))
     cf = f2["confusion"]
     s.append(table([
         ["Jeu", "VP", "FP", "FN", "VN", "Precision", "Rappel", "F1", "ROC-AUC du score"],

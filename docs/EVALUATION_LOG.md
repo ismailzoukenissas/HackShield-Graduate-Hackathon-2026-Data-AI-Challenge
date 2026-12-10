@@ -324,3 +324,23 @@ Mesure prevue :
 - vehide-dev sert de diagnostic seulement (ses photos viennent de tune, ou le seuil est choisi).
 
 Point non traite volontairement : la sur-revue humaine de test-v2 vient de mots de zone absents de dev ("hayon", "boot lid"). Les ajouter apres avoir vu test-v2 serait un reglage sur le test ; ce point reste une limite declaree.
+
+## Phase 7 - seuil choisi sur tune, puis gel avant le passage unique
+
+Resultat de `scripts/select_auto_gate.py` (tune : 1 740 photos endommagees, 1 242 pseudo-photos saines) :
+
+| Seuil sur tune | Photos endommagees au-dessus | Fausses alertes |
+| --- | ---: | ---: |
+| Detection (0.525, inchange) | 0.776 | 0.149 |
+| **Acceptation automatique (0.871, nouveau)** | 0.574 | **0.049** |
+
+Controle de coherence : au seuil de detection, ce tune local recoupe les valeurs du notebook Colab (0.771 / 0.148).
+
+Code : `DamagePrediction.score`, attribut `auto_eligible` de la preuve image, regle de l'arbitre (si toutes les photos endommagees sont sous le seuil strict, une acceptation devient une proposition soumise a un humain ; la revue fraude n'est pas modifiee). 3 tests ajoutes, 112 tests passent.
+
+Diagnostics sur dev (aucun reglage apres ces mesures) : dev synthetique 93.8 % (inchange) ; vehide-dev 70.0 % -> 65.0 % de decision + route correctes, 0 decision automatique dangereuse (inchange), revue humaine 72.5 %.
+
+Gel :
+- empreinte du code (`vericlaim/`, hors evaluation.py) : `14c0f4b641e41364623fbbd3aaf2fac9fddb919e6bba04f21cc22b7ff83150dc`
+- `models/vision_auto_gate.json` : `9a39ed05ab306d0acf5f7cad35931f56b74e1387c2ad9f70cd8fcbd4dc0fdb8a` ; poids inchanges (`baad559f...`)
+- passage prevu, une seule fois, apres commit et push : `vehide-test2` (sceau `fbecee35...`).

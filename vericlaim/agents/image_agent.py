@@ -8,7 +8,9 @@
 
 from __future__ import annotations
 
+import json
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 from pathlib import Path
 
 from ..models import Attachment, ErrorState, Evidence, PipelineIssue
@@ -39,6 +41,26 @@ MINOR = ["leger", "legere", "minor", "rayure", "scratch", "eraflure", "superfici
 MIN_SIDE_PX = 224
 # Une zone issue de la vue DECLAREE n'est pas verifiee visuellement : confiance plafonnee.
 DECLARED_VIEW_MAX_CONF = 0.75
+# Phase 7 : seuil strict (choisi sur tune, <= 5 % de fausses alertes) pour qu'une photo fonde une
+# acceptation automatique. En dessous, la photo decrit le dommage mais le dossier part en revue humaine.
+AUTO_GATE_FILE = Path(__file__).resolve().parents[2] / "models" / "vision_auto_gate.json"
+AUTO_GATE_MODEL = "vehide-finetuned"
+
+
+@lru_cache(maxsize=1)
+def auto_gate_threshold() -> float | None:
+    try:
+        return float(json.loads(AUTO_GATE_FILE.read_text(encoding="utf-8"))["auto_threshold"])
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def _auto_eligible(pred) -> bool | None:
+    """True / False si le garde-fou s'applique a ce modele, None sinon (aucun garde-fou)."""
+    gate = auto_gate_threshold()
+    if not pred.damaged or gate is None or pred.model_name != AUTO_GATE_MODEL or pred.score is None:
+        return None
+    return pred.score >= gate
 
 
 def _svg_texts(path: Path) -> tuple[str, str]:
@@ -133,6 +155,10 @@ def _analyse_photo(path: Path, eid: str, view: str | None = None) -> tuple[Evide
         side = f" ; vue declaree par l'assure : {view} -> zone(s) {declared}, non verifiee visuellement"
     else:
         side = " ; cote du vehicule non determinable sur la photo (aucune vue declaree)"
+    auto_ok = _auto_eligible(pred)
+    if auto_ok is False:
+        side += (f" ; certitude visuelle insuffisante pour une acceptation automatique "
+                 f"(score {pred.score:.2f} < {auto_gate_threshold():.2f})")
     return Evidence(
         evidence_id=eid, source_type="image", source_ref=f"{path.name}#{pred.model_name}",
         claim=f"L'image {path.name} {state} (modele VehiDE : {pred.severity}, "
@@ -140,7 +166,8 @@ def _analyse_photo(path: Path, eid: str, view: str | None = None) -> tuple[Evide
         confidence=round(conf, 3),
         attributes={"kind": "image_damage", "damaged": pred.damaged, "severity": pred.severity,
                     "zones": zones, "zones_source": zones_source, "declared_view": view,
-                    "labels": pred.labels, "method": pred.model_name, "quality": metrics},
+                    "labels": pred.labels, "method": pred.model_name, "quality": metrics,
+                    "score": pred.score, "auto_eligible": auto_ok},
     ), None
 
 

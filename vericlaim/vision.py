@@ -21,6 +21,7 @@ class DamagePrediction:
     labels: list[str] = field(default_factory=list)  # classes VehiDE detectees
     confidence: float = 0.0
     model_name: str = "unknown"
+    score: float | None = None  # score photo agrege du modele (avant seuil)
 
 
 class DamageModel(Protocol):

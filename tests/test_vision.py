@@ -77,6 +77,55 @@ def test_declared_view_contradicting_estimate_goes_to_fraud_review(pipeline, mak
     assert "Aucune conclusion de fraude" in res.decision.explanation   # verification, pas accusation
 
 
+class GatedModel:
+    """Faux modele qui se presente comme le modele re-entraine, avec un score photo donne."""
+    name = "vehide-finetuned"
+
+    def __init__(self, score: float):
+        self.score = score
+
+    def predict(self, image_path):
+        return DamagePrediction(damaged=True, severity="moderate", zones=[], labels=["dent"], confidence=0.9,
+                                model_name=self.name, score=self.score)
+
+
+@pytest.fixture
+def gate(monkeypatch):
+    from vericlaim.agents import image_agent
+    monkeypatch.setattr(image_agent, "auto_gate_threshold", lambda: 0.85)
+
+
+def test_weak_photo_score_blocks_automatic_acceptance(pipeline, make_claim, tmp_path, fake_model, gate):
+    """Garde-fou phase 7 : dommage au-dessus du seuil de detection mais sous le seuil strict -> humain."""
+    _photo(tmp_path / "photo.jpg")
+    fake_model(GatedModel(score=0.60))
+    res = pipeline.run_file(make_claim(attachments=[{"path": "photo.jpg", "view": "front_left"},
+                                                    "repair-estimate.txt"]))
+    img = next(e for e in res.evidence_store.evidences if e.attributes.get("kind") == "image_damage")
+    assert img.attributes["damaged"] is True and img.attributes["auto_eligible"] is False
+    assert "certitude visuelle insuffisante" in img.claim
+    assert res.evidence_store.consistency.checks["zone_image_estimate"] == "passed"
+    assert res.decision.decision == "covered" and res.decision.route == "human_review"
+    assert img.evidence_id in res.decision.citations
+
+
+def test_strong_photo_score_keeps_automatic_acceptance(pipeline, make_claim, tmp_path, fake_model, gate):
+    _photo(tmp_path / "photo.jpg")
+    fake_model(GatedModel(score=0.95))
+    d = pipeline.run_file(make_claim(attachments=[{"path": "photo.jpg", "view": "front_left"},
+                                                  "repair-estimate.txt"])).decision
+    assert d.decision == "covered" and d.route == "automatic"
+
+
+def test_weak_photo_score_still_flags_contradicting_view(pipeline, make_claim, tmp_path, fake_model, gate):
+    """Le garde-fou ne retire rien a la detection des contradictions (revue fraude)."""
+    _photo(tmp_path / "photo.jpg")
+    fake_model(GatedModel(score=0.60))
+    d = pipeline.run_file(make_claim(attachments=[{"path": "photo.jpg", "view": "rear_right"},
+                                                  "repair-estimate.txt"])).decision
+    assert d.route == "fraud_review"
+
+
 def test_declared_view_never_rescues_a_photo_without_damage(pipeline, make_claim, tmp_path, fake_model):
     _photo(tmp_path / "photo.jpg")
     fake_model(FakeModel(damaged=False))
