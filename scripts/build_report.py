@@ -240,9 +240,9 @@ CAP = ParagraphStyle("Cap", parent=SMALL, fontName=SERIFI, textColor=colors.HexC
                      alignment=TA_CENTER, spaceBefore=3, spaceAfter=10)
 BUL = ParagraphStyle("Bul", parent=BODY, leftIndent=14, bulletIndent=3)
 TOC_STYLES = [
-    ParagraphStyle("toc0", fontName=SERIFB, fontSize=12, leading=14.5, leftIndent=0,
-                   firstLineIndent=0, spaceBefore=3),
-    ParagraphStyle("toc1", fontName=SERIF, fontSize=11, leading=13, leftIndent=22,
+    ParagraphStyle("toc0", fontName=SERIFB, fontSize=12, leading=14, leftIndent=0,
+                   firstLineIndent=0, spaceBefore=1.5),
+    ParagraphStyle("toc1", fontName=SERIF, fontSize=11, leading=12.5, leftIndent=22,
                    firstLineIndent=0),
     ParagraphStyle("toc2", fontName=SERIFI, fontSize=10.5, leading=12.5, leftIndent=44,
                    firstLineIndent=0),
@@ -469,12 +469,7 @@ def build():
     for i, m in enumerate(team["members"]):
         rows.append([team["team_name"] if i == 0 else "", team["branch"] if i == 0 else "",
                      m["name"], m["role"], m["email"]])
-    s.append(table(rows, [2.4, 3.2, 3.6, 3.2, 4.6]))
-    s += [Spacer(1, 1.4 * cm),
-          P(f"Version du code decrite : commit <b>{head}</b>. Tous les chiffres de ce rapport sont lus "
-            "dans les fichiers de <font face='Courier'>results/</font> publies dans le depot, par le script "
-            "<font face='Courier'>scripts/build_report.py</font> : aucun chiffre n'est saisi a la main.", SMALL),
-          Spacer(1, 0.6 * cm)]
+    s.append(table(rows, [2.0, 3.9, 3.7, 2.3, 5.1]))
     s += [NextPageTemplate("courant"), PageBreak()]
 
     # ---------------- Table des matieres
@@ -957,8 +952,24 @@ def build():
     ])
     s.append(CondPageBreak(4.5 * cm))
 
-    # ---------------- 12. Ameliorations
-    s += sec("12. Ameliorations futures")
+    # ---------------- 12. Difficultes et ameliorations
+    s += sec("12. Difficultes rencontrees et ameliorations futures")
+    s.append(sub("Difficultes rencontrees"))
+    s += bullets([
+        "<b>Generaliser sans tricher</b> : apres le reglage sur dev (93.8 %), le premier test n'a donne que 53.1 %. Plutot que de "
+        "corriger sur le test, nous avons publie ce chiffre, cree un nouveau jeu scelle (test-v2) et remplace les lexiques par une "
+        "extraction structurelle : 77.1 % sur des dossiers jamais vus.",
+        "<b>Defauts de securite reveles par l'evaluation</b> : acceptation automatique malgre un controle non execute (test v1), "
+        "regle des zones asymetrique, recherche par sous-chaine (\"panne\" dans \"panneau\", \"dent\" dans \"accident\"). Chacun a ete "
+        "corrige avec un test de non-regression.",
+        "<b>Vision sans GPU local</b> : d'abord un reseau leger fige et des tetes lineaires (15 minutes sur CPU), puis un re-entrainement "
+        "complet sur un GPU Colab gratuit, avec un notebook qui reproduit exactement la coupe fit / tune et la regle de selection.",
+        "<b>Resultat negatif publie</b> : une seconde version des tetes lineaires (exemples difficiles) a degrade les mesures sur tune ; elle n'a pas ete adoptee.",
+        "<b>VehiDE ne contient aucune voiture intacte</b> : les exemples sains sont des zones saines des memes photos, ce qui "
+        "explique le taux de fausses alertes.",
+        "<b>Mesurer honnetement</b> : le bootstrap donnait un intervalle [1 ; 1] trompeur pour 12/12 ; ajout des intervalles de Wilson.",
+    ])
+    s.append(sub("Ameliorations futures"))
     s += bullets([
         "<i>Realise depuis la premiere version :</i> vue declaree (capture guidee), seuil choisi par taux de fausses alertes, reseau re-entraine sur GPU, evaluation sur dossiers a vraies photos, garde-fou d'acceptation automatique (sections 7.5 et 7.6).",
         "Vision : reduire les fausses alertes (vraies photos de voitures intactes comme negatifs, seuil recale sur un tune plus grand) ; verifier la vue declaree par un classifieur d'angle de prise de vue.",

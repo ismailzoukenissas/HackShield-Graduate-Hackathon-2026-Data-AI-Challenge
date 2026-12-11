@@ -11,8 +11,6 @@
 
 **Rapport PDF** : [docs/report/VeriClaim_Rapport_AIAC24.pdf](docs/report/VeriClaim_Rapport_AIAC24.pdf). Il est regenere a partir des resultats publies par `pip install -r requirements-report.txt` puis `python scripts/build_report.py`. Les informations d'equipe sont dans `docs/report/team.json`.
 
-**Presentation (soutenance)** : [docs/presentation/VeriClaim_Presentation_AIAC24.pdf](docs/presentation/VeriClaim_Presentation_AIAC24.pdf) (15 slides).
-
 ## 1. Installation
 
 Prerequis : Python 3.10 ou plus.
