@@ -1,0 +1,12 @@
+# Theme de la demo : palette sobre inspiree des sites d'assurance (bleu marine, accent rouge).
+# Prototype hackathon : aucun logo ni element de marque officiel n'est utilise.
+[theme]
+base = "light"
+primaryColor = "#00008F"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F5F9"
+textColor = "#333333"
+font = "sans serif"
+
+[client]
+toolbarMode = "viewer"

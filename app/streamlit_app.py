@@ -36,7 +36,8 @@ SETS = {"Jeu d'evaluation dev": EVAL / "dev", "Jeu d'evaluation test-v2": EVAL /
         "Vraies photos VehiDE (dev)": VEHIDE_CLAIMS / "dev"}
 
 # Couleurs lisibles en theme clair et sombre (fonds translucides, texte herite).
-GREEN, AMBER, RED, BLUE, VIOLET, GREY = "#1f9d55", "#d69e2e", "#e53e3e", "#3182ce", "#805ad5", "#718096"
+GREEN, AMBER, RED, BLUE, VIOLET, GREY = "#138636", "#c77700", "#c91432", "#00008f", "#5f249f", "#5f5f6b"
+NAVY, ACCENT = "#00008f", "#ff1721"
 ROUTE_STYLE = {
     "automatic": (GREEN, "Decision automatique", "⚡"),
     "human_review": (AMBER, "Revue humaine", "👤"),
@@ -63,22 +64,54 @@ STEP_FR = {"intake": "Reception", "form_agent": "Formulaire", "policy_agent": "P
            "citation_validation": "Citations"}
 SOURCE_FR = {"form": "formulaire", "image": "image", "pdf": "document", "audio": "audio", "contract": "contrat"}
 
-st.set_page_config(page_title="VeriClaim - AIAC24", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="VeriClaim - Espace sinistres", page_icon="🛡️", layout="wide")
 
 CSS = """
 <style>
-.block-container {padding-top: 2rem;}
-.vc-hero {border-radius: 14px; padding: 20px 24px; border-left: 8px solid var(--c);
+.block-container {padding-top: 1.2rem; max-width: 1320px;}
+header[data-testid="stHeader"] {background: transparent;}
+/* ---- bandeau superieur */
+.vc-top {background: #00008f; color: #fff; margin: 0 0 22px 0; padding: 0; border-radius: 0;
+         box-shadow: 0 2px 6px rgba(0,0,40,.18);}
+.vc-top .in {display: flex; align-items: center; justify-content: space-between; padding: 16px 28px;}
+.vc-top .brand {display: flex; align-items: center; gap: 14px;}
+.vc-top .mark {width: 38px; height: 38px; border: 2px solid #fff; display: flex; align-items: center;
+                justify-content: center; font-weight: 800; font-size: 15px; letter-spacing: .5px;}
+.vc-top .name {font-size: 24px; font-weight: 700; letter-spacing: .3px;}
+.vc-top .sub {font-size: 13px; opacity: .85; text-transform: uppercase; letter-spacing: 1.2px;}
+.vc-top .nav {display: flex; gap: 26px; font-size: 14px; font-weight: 600; text-transform: uppercase;
+              letter-spacing: .8px;}
+.vc-top .nav span {opacity: .9; padding-bottom: 4px; border-bottom: 3px solid transparent;}
+.vc-top .nav span.on {opacity: 1; border-bottom-color: #ff1721;}
+.vc-top .bar {height: 4px; background: linear-gradient(90deg, #ff1721 0 120px, #00008f 120px);}
+.vc-intro {display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px;}
+.vc-intro h1 {font-size: 30px; color: #00008f; font-weight: 700; margin: 0; padding: 0;}
+.vc-intro p {margin: 4px 0 0 0; color: #5f5f6b; font-size: 15px;}
+.vc-proto {font-size: 12px; color: #5f5f6b; border: 1px solid #d5d7e3; padding: 4px 10px; white-space: nowrap;}
+/* ---- titres, boutons, onglets, barre laterale */
+h1, h2, h3, h4, h5 {color: #00008f;}
+.stButton > button, .stDownloadButton > button {border-radius: 0 !important; text-transform: uppercase;
+        font-weight: 700 !important; letter-spacing: .8px; padding: .6rem 1.2rem;}
+.stButton > button[kind="primary"] {background: #00008f; border-color: #00008f;}
+.stButton > button[kind="primary"]:hover {background: #ff1721; border-color: #ff1721;}
+.stTabs [data-baseweb="tab-list"] {gap: 4px; border-bottom: 1px solid #d5d7e3;}
+.stTabs [data-baseweb="tab"] {font-weight: 600; color: #00008f;}
+.stTabs [data-baseweb="tab-highlight"] {background-color: #ff1721; height: 3px;}
+section[data-testid="stSidebar"] {background: #f4f5f9; border-right: 1px solid #e1e3ec;}
+section[data-testid="stSidebar"] h2 {font-size: 15px; text-transform: uppercase; letter-spacing: 1px;
+        color: #00008f; border-left: 4px solid #ff1721; padding-left: 10px; margin-top: 10px;}
+div[data-testid="stAlert"] {border-radius: 0;}
+.vc-hero {border-radius: 0; padding: 20px 24px; border-left: 8px solid var(--c);
           background: color-mix(in srgb, var(--c) 14%, transparent); margin-bottom: 14px;}
 .vc-hero .t {font-size: 30px; font-weight: 800; letter-spacing: .5px; color: var(--c);}
 .vc-hero .r {display: inline-block; margin-top: 6px; padding: 3px 12px; border-radius: 999px;
              background: var(--r); color: white; font-weight: 600; font-size: 14px;}
 .vc-hero .e {margin-top: 12px; font-size: 16px; line-height: 1.5;}
-.vc-side {border-radius: 14px; padding: 16px 18px; border: 1px solid rgba(128,128,128,.3); height: 100%;}
-.vc-side .h {font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: .7;}
+.vc-side {border-radius: 0; padding: 16px 18px; border: 1px solid #d5d7e3; border-top: 4px solid #00008f; height: 100%; background: #fff;}
+.vc-side .h {font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #00008f; font-weight: 700;}
 .vc-side .v {font-size: 20px; font-weight: 700; margin: 4px 0 8px 0;}
 .vc-kpis {display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 6px 0 14px 0;}
-.vc-kpi {border-radius: 12px; padding: 12px 14px; border: 1px solid rgba(128,128,128,.3);}
+.vc-kpi {border-radius: 0; padding: 12px 14px; border: 1px solid #d5d7e3; background: #f4f5f9;}
 .vc-kpi .h {font-size: 12px; opacity: .7;}
 .vc-kpi .v {font-size: 24px; font-weight: 700; margin-top: 2px;}
 .vc-kpi .s {font-size: 12px; margin-top: 2px;}
@@ -91,7 +124,7 @@ CSS = """
 .vc-chip {display: inline-block; padding: 2px 9px; margin: 2px 4px 2px 0; border-radius: 999px; font-size: 12px;
           font-family: ui-monospace, monospace; border: 1px solid var(--c); color: var(--c);
           background: color-mix(in srgb, var(--c) 10%, transparent); cursor: help;}
-.vc-card {border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; border: 1px solid rgba(128,128,128,.3);
+.vc-card {border-radius: 0; padding: 14px 16px; margin-bottom: 10px; border: 1px solid rgba(128,128,128,.3);
           border-left: 4px solid var(--c, #3182ce);}
 .vc-card .t {font-weight: 600; margin-bottom: 6px;}
 .vc-muted {opacity: .7; font-size: 13px;}
@@ -440,9 +473,16 @@ def render(res: ClaimResult, workdir: Path, raw: dict, expected: dict | None, pe
 
 # --------------------------------------------------------------------------- page
 
-st.title("🛡️ VeriClaim")
-st.caption("Tri et arbitrage de sinistres automobiles - equipe AIAC24 - donnees 100 % synthetiques - chaine "
-           "deterministe, arbitre aveugle, citations verifiees.")
+st.markdown(
+    '<div class="vc-top"><div class="in">'
+    '<div class="brand"><div class="mark">VC</div><div><div class="name">VeriClaim</div>'
+    '<div class="sub">Espace gestionnaire sinistres auto</div></div></div>'
+    '<div class="nav"><span class="on">Analyse de dossier</span><span>Preuves</span><span>Decision</span></div>'
+    '</div><div class="bar"></div></div>'
+    '<div class="vc-intro"><div><h1>Declaration de sinistre automobile</h1>'
+    '<p>Tri et arbitrage explicables : chaine deterministe, arbitre aveugle, citations verifiees.</p></div>'
+    '<div class="vc-proto">Prototype AXA HackShield 2026 - equipe AIAC24 - donnees synthetiques</div></div>',
+    unsafe_allow_html=True)
 
 with st.sidebar:
     st.header("1. Dossier")
